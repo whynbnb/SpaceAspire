@@ -13,5 +13,9 @@ struct SpaceVacApp: App {
         .commands {
             SidebarCommands()
         }
+
+        Settings {
+            SettingsView()
+        }
     }
 }

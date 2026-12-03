@@ -17,23 +17,19 @@ enum DiskScanner {
         .totalFileAllocatedSizeKey
     ]
 
-    /// Paths that would duplicate data or create loops when scanning `/`.
-    private static let excludedPaths: Set<String> = [
-        "/System/Volumes",
-        "/Volumes",
-        "/dev",
-        "/private/var/vm",
-        "/.Spotlight-V100",
-        "/.fseventsd",
-        "/.DocumentRevisions-V100"
-    ]
-
     nonisolated static func scan(
         root: URL,
+        policy: ScanPolicy,
         progress: @escaping (ScanProgress) -> Void
     ) async -> DiskNode? {
         var counter = Counter()
-        return scanNode(url: root, counter: &counter, progress: progress)
+        return scanNode(
+            url: root,
+            policy: policy,
+            isRoot: true,
+            counter: &counter,
+            progress: progress
+        )
     }
 
     private struct Counter {
@@ -44,11 +40,15 @@ enum DiskScanner {
 
     private static func scanNode(
         url: URL,
+        policy: ScanPolicy,
+        isRoot: Bool,
         counter: inout Counter,
         progress: @escaping (ScanProgress) -> Void
     ) -> DiskNode? {
         if Task.isCancelled { return nil }
-        if excludedPaths.contains(url.path) { return nil }
+        // Check before touching the path with FileManager/URLResourceValues so
+        // protected directories never trigger repeated TCC prompts.
+        if !isRoot && policy.contains(url) { return nil }
 
         guard let values = try? url.resourceValues(forKeys: resourceKeys) else { return nil }
         if values.isSymbolicLink == true { return nil }
@@ -69,7 +69,13 @@ enum DiskScanner {
 
             for entry in entries {
                 if Task.isCancelled { return nil }
-                guard let child = scanNode(url: entry, counter: &counter, progress: progress) else { continue }
+                guard let child = scanNode(
+                    url: entry,
+                    policy: policy,
+                    isRoot: false,
+                    counter: &counter,
+                    progress: progress
+                ) else { continue }
                 totalSize += child.size
                 totalFiles += child.fileCount
 

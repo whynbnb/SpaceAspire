@@ -1,0 +1,118 @@
+import AppKit
+import SwiftUI
+
+struct SettingsView: View {
+    @AppStorage("skipProtectedPaths") private var skipProtected = true
+    @AppStorage("skipSensitivePaths") private var skipSensitive = true
+    @AppStorage("customExcludedPaths") private var customExclusions = ""
+
+    @State private var newPath = ""
+
+    private var paths: [String] {
+        customExclusions
+            .split(separator: "\n")
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    var body: some View {
+        Form {
+            Section("扫描排除") {
+                Toggle("排除受保护目录", isOn: $skipProtected)
+                Text("默认排除桌面、文稿、下载、iCloud Drive 与外置卷，避免 macOS 反复弹出授权提示。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Toggle("不访问敏感路径", isOn: $skipSensitive)
+                Text("默认跳过 /System、/private、/Library 等系统目录。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 8) {
+                    Button("应用并重新扫描") {
+                        NotificationCenter.default.post(name: .spaceVacRescanRequested, object: nil)
+                    }
+                    Button("临时扫描（包含敏感路径）") {
+                        NotificationCenter.default.post(
+                            name: .spaceVacRescanRequested,
+                            object: nil,
+                            userInfo: ["includeSensitive": true]
+                        )
+                    }
+                    .help("只影响本次扫描，不修改设置")
+                }
+            }
+
+            Section("自定义排除目录") {
+                if paths.isEmpty {
+                    Text("尚未添加自定义排除目录。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(paths, id: \.self) { path in
+                        HStack(spacing: 8) {
+                            Text(path)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer(minLength: 8)
+                            Button(role: .destructive) {
+                                remove(path)
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("移除 \(path)")
+                        }
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    TextField("绝对路径", text: $newPath)
+                    Button("添加") {
+                        add(newPath)
+                    }
+                    .disabled(newPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("选择…") {
+                        chooseDirectory()
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .padding(16)
+        .frame(minWidth: 520, minHeight: 360)
+    }
+
+    private func add(_ path: String) {
+        let canonical = PathUtils.canonical(path)
+        guard !canonical.isEmpty, !paths.contains(canonical) else { return }
+        var all = paths
+        all.append(canonical)
+        customExclusions = all.joined(separator: "\n")
+        newPath = ""
+    }
+
+    private func remove(_ path: String) {
+        customExclusions = paths
+            .filter { $0 != path }
+            .joined(separator: "\n")
+    }
+
+    private func chooseDirectory() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "选择"
+        panel.message = "选择扫描时要排除的目录"
+        guard panel.runModal() == .OK else { return }
+        var all = paths
+        for url in panel.urls {
+            let canonical = PathUtils.canonical(url.path)
+            if !all.contains(canonical) {
+                all.append(canonical)
+            }
+        }
+        customExclusions = all.joined(separator: "\n")
+    }
+}

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 struct ContentView: View {
@@ -172,6 +173,13 @@ struct ContentView: View {
         .background(WindowFrameAccessor())
         .task {
             if explorer.root == nil && !explorer.isScanning {
+                explorer.scan()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .spaceVacRescanRequested)) { note in
+            if note.userInfo?["includeSensitive"] as? Bool == true {
+                explorer.scan(policy: ScanPolicy.current.includingSensitive())
+            } else {
                 explorer.scan()
             }
         }

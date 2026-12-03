@@ -37,7 +37,7 @@ final class ExplorerModel: ObservableObject {
         return [root] + stack
     }
 
-    func scan(url: URL? = nil) {
+    func scan(url: URL? = nil, policy: ScanPolicy? = nil) {
         if let url {
             scanRoot = url.standardizedFileURL
             UserDefaults.standard.set(scanRoot.path, forKey: Self.lastRootKey)
@@ -59,7 +59,8 @@ final class ExplorerModel: ObservableObject {
 
         let startedAt = Date()
         scanTask = Task { [weak self] in
-            let node = await DiskScanner.scan(root: target) { progress in
+            let effectivePolicy = policy ?? ScanPolicy.current
+            let node = await DiskScanner.scan(root: target, policy: effectivePolicy) { progress in
                 Task { @MainActor [weak self] in
                     guard let self, self.scanID == id, self.isScanning else { return }
                     self.scannedFiles = progress.files

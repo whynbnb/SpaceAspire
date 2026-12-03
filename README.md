@@ -27,7 +27,16 @@ SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面�
 - 支持在 Finder 中显示、复制路径、直接以该目录为根扫描。
 - 标记自动保存为 JSON，重启后恢复。
 
-### 3. 布局与记忆
+### 3. 扫描排除与授权控制
+
+- 设置（⌘,）中默认开启“排除受保护目录”和“不访问敏感路径”。
+- 受保护目录包括桌面、文稿、下载、iCloud Drive 与外置卷，默认不访问，避免 macOS 反复弹出授权提示。
+- 敏感路径包括 `/System`、`/private`、`/Library` 等系统目录，默认跳过。
+- 可自定义排除目录，支持直接输入路径或选择文件夹。
+- “临时扫描（包含敏感路径）”只影响本次扫描，不会修改设置。
+- 修改设置后点击“应用并重新扫描”即可生效。
+
+### 4. 布局与记忆
 
 - 主内容区（窗口减去左侧栏）默认按约 3:1 分配面积图与右侧详情栏。
 - 拖动分隔线可调整左侧栏、右侧栏宽度，宽度会写入 `UserDefaults`，下次启动恢复。
@@ -60,6 +69,7 @@ xcodebuild -project SpaceVac.xcodeproj \
 | 内容 | 位置 |
 | --- | --- |
 | 目录标记 / 备注 | `~/Library/Application Support/SpaceVac/marks.json` |
+| 扫描排除设置 | `UserDefaults`，key `skipProtectedPaths` / `skipSensitivePaths` / `customExcludedPaths` |
 | 窗口位置与大小 | `UserDefaults`，key `SpaceVacWindowFrame` |
 | 左侧栏宽度 | `UserDefaults`，key `sidebarWidth` |
 | 右侧栏宽度 / 显示状态 | `UserDefaults`，key `inspectorWidth` / `inspectorVisible` |
