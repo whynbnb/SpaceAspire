@@ -68,12 +68,22 @@ struct StatusBarView: View {
             if explorer.isScanning {
                 ProgressView()
                     .controlSize(.small)
-                Text("扫描中 · \(explorer.scannedFiles) 个文件 · \(explorer.scannedBytes.fileSizeString)")
-                    .monospacedDigit()
+                HStack(spacing: 4) {
+                    Text("扫描中 ·")
+                    Text(explorer.scannedFiles.formatted())
+                        .monospacedDigit()
+                        .frame(width: 80, alignment: .trailing)
+                    Text("个文件 ·")
+                    Text(explorer.scannedBytes.fileSizeString)
+                        .monospacedDigit()
+                        .frame(width: 72, alignment: .trailing)
+                }
+                .fixedSize()
                 Button("取消") {
                     explorer.cancelScan()
                 }
                 .buttonStyle(.link)
+                .frame(width: 32)
             } else if let node = explorer.current {
                 Text("\(node.visibleChildren.count) 项可显示 · 共 \(node.sizeString)")
                     .monospacedDigit()
