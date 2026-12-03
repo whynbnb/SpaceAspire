@@ -1,0 +1,92 @@
+# SpaceVac
+
+SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面积图（treemap）展示磁盘占用，并可为任意目录（尤其是软件数据目录）添加颜色标记、备注和置顶。
+
+- Bundle ID：`me.whynbnb.SpaceVac`
+- 最低系统：macOS 14.0
+- 技术栈：Swift / SwiftUI / AppKit，无第三方依赖
+
+## 功能
+
+### 1. 磁盘树形平铺面积图
+
+- 使用 squarified treemap 算法按文件/目录大小铺满窗口，面积越大占用越大。
+- 点击目录色块直接进入该目录并重新平铺；点击文件可查看信息。
+- 面包屑导航，工具栏返回上一层（⌘[）。
+- 悬停显示完整路径、大小、子项数量。
+- 侧边栏可快速扫描：主目录、应用程序、用户资源库、整个磁盘，或自选目录。
+- 扫描过程实时显示文件数、已扫描字节，可随时取消；⌘R 重新扫描。
+
+### 2. 目录标记与备注
+
+- 为任意目录设置标记颜色（红/橙/黄/绿/蓝/紫/灰）、显示名称和备注。
+- 支持“在标记列表中置顶”；标记列表按置顶 + 更新时间排序。
+- 侧边栏内置常用软件数据目录入口：`Application Support`、`Containers`、`Group Containers`、`Caches`、`Preferences`、`Saved Application State`、`Logs`。
+- 目录不存在时标记仍然保留（适合记录已卸载应用的残留目录），并在列表中显示警告。
+- 支持在 Finder 中显示、复制路径、直接以该目录为根扫描。
+- 标记自动保存为 JSON，重启后恢复。
+
+## 构建运行
+
+```bash
+cd SpaceVac
+xcodegen generate          # 修改 project.yml 或新增源文件后执行
+open SpaceVac.xcodeproj    # 在 Xcode 中运行
+```
+
+命令行构建：
+
+```bash
+xcodebuild -project SpaceVac.xcodeproj \
+  -scheme SpaceVac \
+  -configuration Release \
+  -derivedDataPath build \
+  build
+```
+
+已经过 `xcodebuild` 验证，本仓库附带的 `dist/SpaceVac.app` 可直接运行；自行构建时产物位于 `build/Build/Products/Release/SpaceVac.app`。
+
+## 数据位置
+
+| 内容 | 位置 |
+| --- | --- |
+| 目录标记 / 备注 | `~/Library/Application Support/SpaceVac/marks.json` |
+| 上次扫描根目录 | `UserDefaults`，key `lastScanRootPath` |
+
+`marks.json` 是普通 JSON，可直接备份或迁移。
+
+## 扫描规则与说明
+
+- 使用文件的实际分配大小（`totalFileAllocatedSize`）统计。
+- 跳过符号链接，避免循环与重复统计；扫描 `/` 时跳过 `/System/Volumes`、`/Volumes` 等会产生重复数据的路径。
+- 小于 64 KB 的文件不会单独成为面积图节点，但其大小仍计入所属目录；目录节点显示的总大小始终准确。
+- 每层面积图最多绘制最大的 160 项，避免超大目录拖慢渲染；状态栏会显示实际可显示项数。
+- 应用未启用 App Sandbox，以便读取用户目录；首次访问桌面、文稿、下载等受 TCC 保护的目录时，macOS 可能弹出授权提示。扫描系统目录可在“系统设置 → 隐私与安全性 → 完全磁盘访问权限”中授权。
+- 当前版本只做展示、标记与备注，不会删除磁盘文件。
+
+## 目录结构
+
+```
+SpaceVac/
+├── project.yml                         # XcodeGen 工程定义
+├── SpaceVac.xcodeproj                  # 生成的 Xcode 工程
+├── SpaceVac/
+│   ├── SpaceVacApp.swift
+│   ├── Models/
+│   │   ├── DiskNode.swift              # 面积图节点
+│   │   ├── ScanService.swift           # 递归磁盘扫描
+│   │   ├── ExplorerModel.swift         # 扫描 / 下钻 / 面包屑状态
+│   │   ├── FolderMark.swift            # 标记模型
+│   │   ├── NoteStore.swift             # 标记持久化
+│   │   └── QuickLocation.swift         # 常用目录
+│   ├── Views/
+│   │   ├── ContentView.swift
+│   │   ├── SidebarView.swift
+│   │   ├── TreemapView.swift           # squarified treemap + Canvas 绘制
+│   │   ├── MarkDetailView.swift
+│   │   └── ChromeViews.swift           # 面包屑 / 状态栏
+│   ├── Support/
+│   └── Resources/Assets.xcassets       # App 图标
+├── tools/make_icon.swift               # 程序化生成图标
+└── dist/SpaceVac.app                   # 已构建应用
+```

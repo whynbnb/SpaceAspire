@@ -1,0 +1,327 @@
+import SwiftUI
+
+struct TreemapTile: Identifiable {
+    let node: DiskNode
+    let rect: CGRect
+
+    var id: String { node.id }
+}
+
+enum TreemapLayout {
+    private struct Item {
+        let node: DiskNode
+        let area: CGFloat
+    }
+
+    /// Squarified treemap. Items are laid out from largest to smallest and the
+    /// result fills the given rectangle.
+    static func tiles(for node: DiskNode?, in rect: CGRect, limit: Int = 160) -> [TreemapTile] {
+        guard let node, node.isDirectory, rect.width > 1, rect.height > 1 else { return [] }
+
+        let sorted = node.children
+            .filter { $0.size > 0 }
+            .sorted { $0.size > $1.size }
+
+        guard !sorted.isEmpty else { return [] }
+
+        let visible = Array(sorted.prefix(limit))
+        let total = visible.reduce(CGFloat(0)) { $0 + CGFloat($1.size) }
+        guard total > 0 else { return [] }
+
+        var items = visible.map {
+            Item(node: $0, area: CGFloat($0.size) / total * rect.width * rect.height)
+        }
+
+        var result: [TreemapTile] = []
+        var free = rect
+        var row: [Item] = []
+
+        while !items.isEmpty {
+            guard free.width > 0.5, free.height > 0.5 else { break }
+            let next = items[0]
+            let side = min(free.width, free.height)
+
+            if row.isEmpty || worst(row + [next], side: side) <= worst(row, side: side) {
+                row.append(next)
+                items.removeFirst()
+            } else {
+                free = place(row: row, in: free, result: &result)
+                row = []
+            }
+        }
+
+        if !row.isEmpty {
+            _ = place(row: row, in: free, result: &result)
+        }
+        return result
+    }
+
+    private static func worst(_ row: [Item], side: CGFloat) -> CGFloat {
+        guard side > 0,
+              let maximum = row.map({ $0.area }).max(),
+              let minimum = row.map({ $0.area }).min(),
+              maximum > 0, minimum > 0 else {
+            return .greatestFiniteMagnitude
+        }
+        let sum = row.reduce(CGFloat(0)) { $0 + $1.area }
+        guard sum > 0 else { return .greatestFiniteMagnitude }
+        let sideSquared = side * side
+        return max(
+            sideSquared * maximum / (sum * sum),
+            (sum * sum) / (sideSquared * minimum)
+        )
+    }
+
+    private static func place(
+        row: [Item],
+        in rect: CGRect,
+        result: inout [TreemapTile]
+    ) -> CGRect {
+        let area = row.reduce(CGFloat(0)) { $0 + $1.area }
+        guard area > 0, rect.width > 0, rect.height > 0 else { return rect }
+
+        if rect.width >= rect.height {
+            let width = min(rect.width, area / rect.height)
+            guard width > 0 else { return rect }
+            var y = rect.minY
+            for item in row {
+                let available = max(0, rect.maxY - y)
+                let height = min(available, item.area / width)
+                result.append(TreemapTile(
+                    node: item.node,
+                    rect: CGRect(x: rect.minX, y: y, width: width, height: height)
+                ))
+                y += height
+            }
+            return CGRect(
+                x: rect.minX + width,
+                y: rect.minY,
+                width: max(0, rect.width - width),
+                height: rect.height
+            )
+        } else {
+            let height = min(rect.height, area / rect.width)
+            guard height > 0 else { return rect }
+            var x = rect.minX
+            for item in row {
+                let available = max(0, rect.maxX - x)
+                let width = min(available, item.area / height)
+                result.append(TreemapTile(
+                    node: item.node,
+                    rect: CGRect(x: x, y: rect.minY, width: width, height: height)
+                ))
+                x += width
+            }
+            return CGRect(
+                x: rect.minX,
+                y: rect.minY + height,
+                width: rect.width,
+                height: max(0, rect.height - height)
+            )
+        }
+    }
+}
+
+struct TreemapView: View {
+    let node: DiskNode?
+    let selectedID: String?
+    let isLoading: Bool
+    let onSelect: (DiskNode) -> Void
+    let onDrill: (DiskNode) -> Void
+
+    @State private var hoveredID: String?
+    @State private var hoverPoint: CGPoint = .zero
+
+    var body: some View {
+        GeometryReader { geo in
+            let rect = CGRect(origin: .zero, size: geo.size)
+            let tiles = TreemapLayout.tiles(for: node, in: rect)
+            let hoveredTile = tiles.first { $0.id == hoveredID }
+
+            ZStack {
+                Color(nsColor: .underPageBackgroundColor)
+
+                Canvas { context, _ in
+                    draw(tiles: tiles, in: context)
+                }
+
+                if tiles.isEmpty {
+                    emptyState
+                }
+
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let location):
+                            hoverPoint = location
+                            hoveredID = tiles.first { $0.rect.contains(location) }?.id
+                        case .ended:
+                            hoveredID = nil
+                        }
+                    }
+                    .gesture(
+                        SpatialTapGesture()
+                            .onEnded { value in
+                                if let tile = tiles.first(where: { $0.rect.contains(value.location) }) {
+                                    onSelect(tile.node)
+                                    if tile.node.isDirectory {
+                                        onDrill(tile.node)
+                                    }
+                                } else if let node {
+                                    onSelect(node)
+                                }
+                            }
+                    )
+            }
+            .overlay(alignment: .topLeading) {
+                if let hoveredTile {
+                    tooltip(for: hoveredTile.node)
+                        .offset(
+                            x: min(max(hoverPoint.x + 14, 8), max(8, geo.size.width - 276)),
+                            y: min(max(hoverPoint.y + 14, 8), max(8, geo.size.height - 118))
+                        )
+                }
+            }
+            .clipped()
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: isLoading ? "hourglass" : "square.split.2x2")
+                .font(.system(size: 28, weight: .light))
+            Text(isLoading ? "正在扫描…" : "没有可显示的内容")
+                .font(.headline)
+            if !isLoading, let node {
+                Text("\(node.size.fileSizeString) · \(node.fileCount) 个文件")
+                    .font(.caption)
+                    .monospacedDigit()
+                if node.hiddenBytes > 0 {
+                    Text("其中 \(node.hiddenBytes.fileSizeString) 是小于 64 KB 的文件，未单独展开")
+                        .font(.caption2)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 320)
+                }
+            }
+            if isLoading {
+                ProgressView()
+                    .controlSize(.small)
+            }
+        }
+        .foregroundStyle(.secondary)
+        .padding(24)
+    }
+
+    private func draw(tiles: [TreemapTile], in context: GraphicsContext) {
+        for (index, tile) in tiles.enumerated() {
+            let rect = tile.rect.insetBy(dx: 0.75, dy: 0.75)
+            guard rect.width > 0.5, rect.height > 0.5 else { continue }
+
+            let radius = min(4, min(rect.width, rect.height) * 0.16)
+            let path = Path(roundedRect: rect, cornerRadius: radius)
+            let base = color(for: tile.node, index: index)
+
+            context.fill(path, with: .color(base))
+
+            let isHovered = tile.id == hoveredID
+            let isSelected = tile.id == selectedID
+
+            if isHovered {
+                context.fill(path, with: .color(.white.opacity(0.13)))
+            }
+
+            if isSelected {
+                context.stroke(path, with: .color(.white), lineWidth: 2)
+            } else if isHovered {
+                context.stroke(path, with: .color(.white.opacity(0.85)), lineWidth: 1.5)
+            } else {
+                context.stroke(path, with: .color(.black.opacity(0.22)), lineWidth: 0.5)
+            }
+
+            drawLabel(for: tile.node, in: rect, context: context)
+        }
+    }
+
+    private func drawLabel(for node: DiskNode, in rect: CGRect, context: GraphicsContext) {
+        guard rect.width > 62, rect.height > 25 else { return }
+
+        let fontSize: CGFloat = rect.height > 54 ? 12 : 10
+        let hasSubtitle = rect.height > 44
+        let label = truncated(node.name, width: rect.width - 12, fontSize: fontSize)
+
+        let title = Text(label)
+            .font(.system(size: fontSize, weight: .semibold))
+            .foregroundColor(.white)
+        context.draw(
+            title,
+            at: CGPoint(x: rect.midX, y: rect.midY - (hasSubtitle ? 7 : 0)),
+            anchor: .center
+        )
+
+        if hasSubtitle {
+            let subtitle = Text(node.sizeString)
+                .font(.system(size: 9, weight: .regular))
+                .foregroundColor(.white.opacity(0.85))
+            context.draw(
+                subtitle,
+                at: CGPoint(x: rect.midX, y: rect.midY + 9),
+                anchor: .center
+            )
+        }
+    }
+
+    private func truncated(_ text: String, width: CGFloat, fontSize: CGFloat) -> String {
+        let maxCharacters = max(3, Int(width / (fontSize * 0.62)))
+        guard text.count > maxCharacters else { return text }
+        return String(text.prefix(maxCharacters - 1)) + "…"
+    }
+
+    private func color(for node: DiskNode, index: Int) -> Color {
+        let goldenRatio = 0.6180339887498949
+        let hue = (0.53 + Double(index) * goldenRatio).truncatingRemainder(dividingBy: 1)
+        let saturation = node.isDirectory ? 0.52 : 0.34
+        let brightness = node.isDirectory ? 0.74 : 0.60
+        return Color(hue: hue, saturation: saturation, brightness: brightness)
+    }
+
+    private func tooltip(for node: DiskNode) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: node.isDirectory ? "folder.fill" : "doc.fill")
+                    .foregroundStyle(.secondary)
+                Text(node.name)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+            }
+            Text(PathUtils.abbreviated(node.url.path))
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Label(node.sizeString, systemImage: "internaldrive")
+                if node.isDirectory {
+                    Label("\(node.children.count) 项", systemImage: "folder")
+                } else {
+                    Label("文件", systemImage: "doc")
+                }
+            }
+            .font(.system(size: 10))
+            .foregroundStyle(.secondary)
+            Text(node.isDirectory ? "点击进入并平铺" : "点击查看")
+                .font(.system(size: 9))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(10)
+        .frame(width: 260, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(.white.opacity(0.16), lineWidth: 0.5)
+        )
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        .allowsHitTesting(false)
+    }
+}

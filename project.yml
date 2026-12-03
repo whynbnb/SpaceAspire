@@ -1,0 +1,58 @@
+name: SpaceVac
+options:
+  bundleIdPrefix: me.whynbnb
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+
+targets:
+  SpaceVac:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: SpaceVac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.whynbnb.SpaceVac
+        PRODUCT_NAME: SpaceVac
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: SpaceVac/Info.plist
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+    info:
+      path: SpaceVac/Info.plist
+      properties:
+        CFBundleDisplayName: SpaceVac
+        CFBundleName: SpaceVac
+        CFBundleIdentifier: me.whynbnb.SpaceVac
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: "Copyright © 2026 YG"
+        NSPrincipalClass: NSApplication
+        NSHighResolutionCapable: true
+        NSDesktopFolderUsageDescription: SpaceVac 需要读取桌面文件来计算磁盘占用。
+        NSDocumentsFolderUsageDescription: SpaceVac 需要读取文稿文件来计算磁盘占用。
+        NSDownloadsFolderUsageDescription: SpaceVac 需要读取下载文件来计算磁盘占用。
+        NSRemovableVolumesUsageDescription: SpaceVac 需要读取外置磁盘来计算占用。
+        NSAppleEventsUsageDescription: SpaceVac 使用 Finder 定位文件。
+    scheme:
+      gatherCoverageData: false
