@@ -32,7 +32,7 @@ SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面�
 - 主内容区（窗口减去左侧栏）默认按约 3:1 分配面积图与右侧详情栏。
 - 拖动分隔线可调整左侧栏、右侧栏宽度，宽度会写入 `UserDefaults`，下次启动恢复。
 - 右侧详情栏可通过工具栏按钮收起/展开（⌘⌥R），面积图会占满主内容区。
-- 左侧栏可通过工具栏按钮收起/展开（⌘⌥S）。
+- 左侧栏使用原生 `NavigationSplitView`，可通过工具栏自带的侧边栏按钮收起/展开。
 - 窗口位置与大小自动保存，下次启动恢复。
 
 ## 构建运行
@@ -61,7 +61,7 @@ xcodebuild -project SpaceVac.xcodeproj \
 | --- | --- |
 | 目录标记 / 备注 | `~/Library/Application Support/SpaceVac/marks.json` |
 | 窗口位置与大小 | `UserDefaults`，key `SpaceVacWindowFrame` |
-| 左侧栏宽度 / 显示状态 | `UserDefaults`，key `sidebarWidth` / `sidebarVisible` |
+| 左侧栏宽度 | `UserDefaults`，key `sidebarWidth` |
 | 右侧栏宽度 / 显示状态 | `UserDefaults`，key `inspectorWidth` / `inspectorVisible` |
 
 `marks.json` 是普通 JSON，可直接备份或迁移。

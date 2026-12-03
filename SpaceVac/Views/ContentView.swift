@@ -6,7 +6,6 @@ struct ContentView: View {
     @StateObject private var notes = NoteStore()
     @State private var detailPath: String?
 
-    @AppStorage("sidebarVisible") private var sidebarVisible = true
     @AppStorage("inspectorVisible") private var inspectorVisible = true
 
     @State private var sidebarWidth: CGFloat
@@ -29,36 +28,25 @@ struct ContentView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            if sidebarVisible {
-                SidebarView(
-                    explorer: explorer,
-                    notes: notes,
-                    detailPath: effectivePath,
-                    onScan: { url in
-                        detailPath = nil
-                        explorer.scan(url: url)
-                    },
-                    onSelectPath: { path in
-                        select(path: path)
-                    },
-                    onAddDirectory: {
-                        chooseDirectory(forScan: false)
-                    }
-                )
-                .frame(width: sidebarWidth)
-                .background(.regularMaterial)
-                .transition(.move(edge: .leading))
-
-                PaneDivider(
-                    width: $sidebarWidth,
-                    range: 220...400,
-                    inverted: false
-                ) {
-                    UserDefaults.standard.set(Double(sidebarWidth), forKey: "sidebarWidth")
+        NavigationSplitView {
+            SidebarView(
+                explorer: explorer,
+                notes: notes,
+                detailPath: effectivePath,
+                onScan: { url in
+                    detailPath = nil
+                    explorer.scan(url: url)
+                },
+                onSelectPath: { path in
+                    select(path: path)
+                },
+                onAddDirectory: {
+                    chooseDirectory(forScan: false)
                 }
-            }
-
+            )
+            .navigationSplitViewColumnWidth(min: 220, ideal: sidebarWidth, max: 400)
+            .background(WidthSaver(key: "sidebarWidth"))
+        } detail: {
             GeometryReader { geo in
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
@@ -103,7 +91,6 @@ struct ContentView: View {
                             UserDefaults.standard.set(true, forKey: "inspectorCustomized")
                             UserDefaults.standard.set(Double(inspectorWidth), forKey: "inspectorWidth")
                         }
-                        .transition(.opacity)
 
                         MarkDetailView(
                             path: effectivePath,
@@ -116,7 +103,6 @@ struct ContentView: View {
                         .id(effectivePath ?? "empty")
                         .frame(width: inspectorWidth)
                         .background(Color(nsColor: .windowBackgroundColor))
-                        .transition(.move(edge: .trailing))
                     }
                 }
                 .onAppear {
@@ -126,21 +112,9 @@ struct ContentView: View {
                     updateInspectorWidth(for: newWidth)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(WindowFrameAccessor())
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        sidebarVisible.toggle()
-                    }
-                } label: {
-                    Image(systemName: "sidebar.left")
-                }
-                .keyboardShortcut("s", modifiers: [.command, .option])
-                .help("显示/隐藏侧边栏 (⌘⌥S)")
-
                 Button {
                     explorer.goUp()
                     detailPath = explorer.current?.url.path
@@ -194,6 +168,8 @@ struct ContentView: View {
                 .help("选择扫描位置")
             }
         }
+        .navigationTitle("SpaceVac")
+        .background(WindowFrameAccessor())
         .task {
             if explorer.root == nil && !explorer.isScanning {
                 explorer.scan()
