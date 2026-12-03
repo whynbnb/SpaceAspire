@@ -71,13 +71,21 @@ struct WindowFrameAccessor: NSViewRepresentable {
             guard self.window == nil else { return }
             self.window = window
 
+            configureChrome(window)
             restoreFrame(for: window)
             observe(window)
 
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self, weak window] in
                 guard let self, let window else { return }
+                self.configureChrome(window)
                 self.restoreFrame(for: window)
             }
+        }
+
+        private func configureChrome(_ window: NSWindow) {
+            window.titlebarAppearsTransparent = false
+            window.backgroundColor = .windowBackgroundColor
+            window.toolbar?.showsBaselineSeparator = true
         }
 
         private func observe(_ window: NSWindow) {

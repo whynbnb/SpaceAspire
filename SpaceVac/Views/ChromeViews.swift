@@ -50,7 +50,7 @@ struct BreadcrumbBar: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(minHeight: 32)
-        .background(.bar)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
