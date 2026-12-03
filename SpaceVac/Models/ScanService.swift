@@ -8,6 +8,11 @@ struct ScanProgress: Sendable {
 /// Recursive disk scanner. Directory sizes always include every byte on disk,
 /// while individual file nodes below `fileNodeThreshold` are pruned to keep
 /// the tree (and the treemap) responsive on huge folders.
+///
+/// Top-level entries are scanned concurrently via a task group. On folders
+/// with many subdirectories this is several times faster than a serial walk,
+/// while each subtree is still walked synchronously to avoid per-file task
+/// overhead.
 enum DiskScanner {
     static let fileNodeThreshold: Int64 = 64 * 1024
 
@@ -22,32 +27,129 @@ enum DiskScanner {
         policy: ScanPolicy,
         progress: @escaping (ScanProgress) -> Void
     ) async -> DiskNode? {
-        var counter = Counter()
-        return scanNode(
-            url: root,
-            policy: policy,
-            isRoot: true,
-            counter: &counter,
-            progress: progress
+        let rootURL = root.standardizedFileURL
+        let shared = SharedState(progress: progress)
+
+        let entries = (try? FileManager.default.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: Array(resourceKeys),
+            options: []
+        )) ?? []
+        let validEntries = entries.filter { !policy.contains($0) }
+
+        let results = await withTaskCancellationHandler {
+            await withTaskGroup(of: (Int, DiskNode?).self) { group in
+                for (index, entry) in validEntries.enumerated() {
+                    group.addTask {
+                        let node = scanNode(
+                            url: entry,
+                            policy: policy,
+                            shared: shared,
+                            isRoot: false
+                        )
+                        return (index, node)
+                    }
+                }
+
+                var collected: [(Int, DiskNode?)] = []
+                collected.reserveCapacity(validEntries.count)
+                for await result in group {
+                    collected.append(result)
+                }
+                return collected
+            }
+        } onCancel: {
+            shared.cancel()
+        }
+
+        if Task.isCancelled { return nil }
+
+        let sorted = results.sorted { $0.0 < $1.0 }
+        var children: [DiskNode] = []
+        var totalSize: Int64 = 0
+        var totalFiles = 0
+
+        for (_, node) in sorted {
+            guard let node else { continue }
+            totalSize += node.size
+            totalFiles += node.fileCount
+            if node.isDirectory || node.size >= fileNodeThreshold {
+                children.append(node)
+            }
+        }
+
+        children.sort { lhs, rhs in
+            if lhs.size == rhs.size {
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+            return lhs.size > rhs.size
+        }
+
+        let childBytes = children.reduce(Int64(0)) { $0 + $1.size }
+        return DiskNode(
+            url: rootURL,
+            name: displayName(for: rootURL),
+            isDirectory: true,
+            size: totalSize,
+            fileCount: totalFiles,
+            children: children,
+            hiddenBytes: max(0, totalSize - childBytes)
         )
     }
 
-    private struct Counter {
-        var files = 0
-        var bytes: Int64 = 0
-        var lastEmittedFiles = 0
+    /// Shared, lock-protected counters and progress reporting for the
+    /// concurrent workers.
+    private final class SharedState: @unchecked Sendable {
+        private let lock = NSLock()
+        private let progress: (ScanProgress) -> Void
+        private var files = 0
+        private var bytes: Int64 = 0
+        private var lastEmittedFiles = 0
+        private var lastEmit = Date()
+        private var cancelledFlag = false
+
+        init(progress: @escaping (ScanProgress) -> Void) {
+            self.progress = progress
+        }
+
+        var isCancelled: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return cancelledFlag
+        }
+
+        func cancel() {
+            lock.lock()
+            cancelledFlag = true
+            lock.unlock()
+        }
+
+        func add(files: Int, bytes: Int64) {
+            lock.lock()
+            self.files += files
+            self.bytes += bytes
+            let now = Date()
+            let shouldEmit = self.files - lastEmittedFiles >= 200
+                || now.timeIntervalSince(lastEmit) >= 0.12
+            if shouldEmit {
+                lastEmittedFiles = self.files
+                lastEmit = now
+                let snapshot = ScanProgress(files: self.files, bytes: self.bytes)
+                lock.unlock()
+                progress(snapshot)
+            } else {
+                lock.unlock()
+            }
+        }
     }
 
     private static func scanNode(
         url: URL,
         policy: ScanPolicy,
-        isRoot: Bool,
-        counter: inout Counter,
-        progress: @escaping (ScanProgress) -> Void
+        shared: SharedState,
+        isRoot: Bool
     ) -> DiskNode? {
-        if Task.isCancelled { return nil }
-        // Check before touching the path with FileManager/URLResourceValues so
-        // protected directories never trigger repeated TCC prompts.
+        if shared.isCancelled { return nil }
         if !isRoot && policy.contains(url) { return nil }
 
         guard let values = try? url.resourceValues(forKeys: resourceKeys) else { return nil }
@@ -68,13 +170,12 @@ enum DiskScanner {
             var totalFiles = 0
 
             for entry in entries {
-                if Task.isCancelled { return nil }
+                if shared.isCancelled { return nil }
                 guard let child = scanNode(
                     url: entry,
                     policy: policy,
-                    isRoot: false,
-                    counter: &counter,
-                    progress: progress
+                    shared: shared,
+                    isRoot: false
                 ) else { continue }
                 totalSize += child.size
                 totalFiles += child.fileCount
@@ -105,25 +206,7 @@ enum DiskScanner {
             )
         } else {
             let size = Int64(values.totalFileAllocatedSize ?? 0)
-            counter.files += 1
-            counter.bytes += size
-            if counter.files - counter.lastEmittedFiles >= 200 {
-                counter.lastEmittedFiles = counter.files
-                progress(ScanProgress(files: counter.files, bytes: counter.bytes))
-            }
-            // Small files still contribute to their parent's total but do not
-            // become individual nodes.
-            if size < fileNodeThreshold {
-                return DiskNode(
-                    url: url,
-                    name: name,
-                    isDirectory: false,
-                    size: size,
-                    fileCount: 1,
-                    children: [],
-                    hiddenBytes: size
-                )
-            }
+            shared.add(files: 1, bytes: size)
             return DiskNode(
                 url: url,
                 name: name,
@@ -131,7 +214,7 @@ enum DiskScanner {
                 size: size,
                 fileCount: 1,
                 children: [],
-                hiddenBytes: 0
+                hiddenBytes: size < fileNodeThreshold ? size : 0
             )
         }
     }
