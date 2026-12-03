@@ -90,7 +90,7 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.regularMaterial)
     }
 
     private func isCurrentRoot(_ location: QuickLocation) -> Bool {
