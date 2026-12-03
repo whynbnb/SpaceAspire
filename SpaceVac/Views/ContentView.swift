@@ -6,74 +6,141 @@ struct ContentView: View {
     @StateObject private var notes = NoteStore()
     @State private var detailPath: String?
 
+    @AppStorage("sidebarVisible") private var sidebarVisible = true
+    @AppStorage("inspectorVisible") private var inspectorVisible = true
+
+    @State private var sidebarWidth: CGFloat
+    @State private var inspectorWidth: CGFloat
+    @State private var inspectorCustomized: Bool
+
+    init() {
+        let savedSidebar = UserDefaults.standard.double(forKey: "sidebarWidth")
+        _sidebarWidth = State(initialValue: savedSidebar >= 220 ? CGFloat(savedSidebar) : 264)
+
+        let savedInspector = UserDefaults.standard.double(forKey: "inspectorWidth")
+        _inspectorWidth = State(initialValue: savedInspector >= 240 ? CGFloat(savedInspector) : 0)
+        _inspectorCustomized = State(
+            initialValue: UserDefaults.standard.bool(forKey: "inspectorCustomized") || savedInspector >= 240
+        )
+    }
+
     private var effectivePath: String? {
         detailPath ?? explorer.current?.url.path
     }
 
     var body: some View {
-        NavigationSplitView {
-            SidebarView(
-                explorer: explorer,
-                notes: notes,
-                detailPath: effectivePath,
-                onScan: { url in
-                    detailPath = nil
-                    explorer.scan(url: url)
-                },
-                onSelectPath: { path in
-                    select(path: path)
-                },
-                onAddDirectory: {
-                    chooseDirectory(forScan: false)
+        HStack(spacing: 0) {
+            if sidebarVisible {
+                SidebarView(
+                    explorer: explorer,
+                    notes: notes,
+                    detailPath: effectivePath,
+                    onScan: { url in
+                        detailPath = nil
+                        explorer.scan(url: url)
+                    },
+                    onSelectPath: { path in
+                        select(path: path)
+                    },
+                    onAddDirectory: {
+                        chooseDirectory(forScan: false)
+                    }
+                )
+                .frame(width: sidebarWidth)
+                .background(.regularMaterial)
+                .transition(.move(edge: .leading))
+
+                PaneDivider(
+                    width: $sidebarWidth,
+                    range: 220...400,
+                    inverted: false
+                ) {
+                    UserDefaults.standard.set(Double(sidebarWidth), forKey: "sidebarWidth")
                 }
-            )
-            .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 360)
-        } detail: {
-            HSplitView {
-                VStack(spacing: 0) {
-                    BreadcrumbBar(
-                        nodes: explorer.breadcrumb,
-                        onSelect: { index in
+            }
+
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        BreadcrumbBar(
+                            nodes: explorer.breadcrumb,
+                            emptyTitle: explorer.isScanning
+                                ? "正在扫描 \(PathUtils.abbreviated(explorer.scanRoot.path))…"
+                                : "没有可显示的内容"
+                        ) { index in
                             explorer.jump(to: index)
                             detailPath = explorer.current?.url.path
                         }
-                    )
+                        .frame(maxWidth: .infinity)
 
-                    Divider()
+                        Divider()
 
-                    TreemapView(
-                        node: explorer.current,
-                        selectedID: explorer.selectedNode?.id,
-                        isLoading: explorer.isScanning,
-                        onSelect: { node in
-                            detailPath = node.url.path
-                            explorer.select(node)
-                        },
-                        onDrill: { node in
-                            explorer.open(node)
-                        }
-                    )
+                        TreemapView(
+                            node: explorer.current,
+                            selectedID: explorer.selectedNode?.id,
+                            isLoading: explorer.isScanning,
+                            onSelect: { node in
+                                detailPath = node.url.path
+                                explorer.select(node)
+                            },
+                            onDrill: { node in
+                                explorer.open(node)
+                            }
+                        )
 
-                    Divider()
-                    StatusBarView(explorer: explorer)
-                }
-                .frame(minWidth: 500)
-
-                MarkDetailView(
-                    path: effectivePath,
-                    notes: notes,
-                    onScanHere: { url in
-                        detailPath = nil
-                        explorer.scan(url: url)
+                        Divider()
+                        StatusBarView(explorer: explorer)
                     }
-                )
-                .id(effectivePath ?? "empty")
-                .frame(minWidth: 300, idealWidth: 340, maxWidth: 440)
+                    .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+
+                    if inspectorVisible {
+                        PaneDivider(
+                            width: $inspectorWidth,
+                            range: 260...max(300, min(620, geo.size.width - 420)),
+                            inverted: true
+                        ) {
+                            inspectorCustomized = true
+                            UserDefaults.standard.set(true, forKey: "inspectorCustomized")
+                            UserDefaults.standard.set(Double(inspectorWidth), forKey: "inspectorWidth")
+                        }
+                        .transition(.opacity)
+
+                        MarkDetailView(
+                            path: effectivePath,
+                            notes: notes,
+                            onScanHere: { url in
+                                detailPath = nil
+                                explorer.scan(url: url)
+                            }
+                        )
+                        .id(effectivePath ?? "empty")
+                        .frame(width: inspectorWidth)
+                        .background(Color(nsColor: .windowBackgroundColor))
+                        .transition(.move(edge: .trailing))
+                    }
+                }
+                .onAppear {
+                    updateInspectorWidth(for: geo.size.width)
+                }
+                .onChange(of: geo.size.width) { _, newWidth in
+                    updateInspectorWidth(for: newWidth)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .navigationTitle("SpaceVac")
+        .background(WindowFrameAccessor())
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        sidebarVisible.toggle()
+                    }
+                } label: {
+                    Image(systemName: "sidebar.left")
+                }
+                .keyboardShortcut("s", modifiers: [.command, .option])
+                .help("显示/隐藏侧边栏 (⌘⌥S)")
+
                 Button {
                     explorer.goUp()
                     detailPath = explorer.current?.url.path
@@ -92,6 +159,18 @@ struct ContentView: View {
                 }
                 .keyboardShortcut("r", modifiers: .command)
                 .help("重新扫描 (⌘R)")
+            }
+
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        inspectorVisible.toggle()
+                    }
+                } label: {
+                    Image(systemName: "sidebar.right")
+                }
+                .keyboardShortcut("r", modifiers: [.command, .option])
+                .help("显示/隐藏右侧栏 (⌘⌥R)")
             }
 
             ToolbarItem(placement: .primaryAction) {
@@ -130,6 +209,15 @@ struct ContentView: View {
             Button("好") { explorer.errorMessage = nil }
         } message: {
             Text(explorer.errorMessage ?? "")
+        }
+    }
+
+    private func updateInspectorWidth(for mainWidth: CGFloat) {
+        let maxAllowed = max(280, min(620, mainWidth - 420))
+        if inspectorCustomized {
+            inspectorWidth = min(max(240, inspectorWidth), maxAllowed)
+        } else {
+            inspectorWidth = min(max(260, mainWidth * 0.25), maxAllowed)
         }
     }
 

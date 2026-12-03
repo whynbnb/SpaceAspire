@@ -275,38 +275,50 @@ struct MarkDetailView: View {
 
     private func actions(path: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-                } label: {
-                    Label("在 Finder 中显示", systemImage: "finder")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    revealButton(path)
+                    scanButton(path)
                 }
-                .buttonStyle(.bordered)
 
-                Button {
-                    onScanHere(URL(fileURLWithPath: path, isDirectory: true))
-                } label: {
-                    Label("扫描此目录", systemImage: "scope")
+                VStack(alignment: .leading, spacing: 8) {
+                    revealButton(path)
+                    scanButton(path)
                 }
-                .buttonStyle(.bordered)
-                .disabled(!exists(path))
             }
 
-            HStack(spacing: 8) {
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(path, forType: .string)
-                    showCopied = true
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 1_500_000_000)
-                        showCopied = false
-                    }
-                } label: {
-                    Label(showCopied ? "已复制" : "复制路径", systemImage: "doc.on.doc")
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(path, forType: .string)
+                showCopied = true
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    showCopied = false
                 }
-                .buttonStyle(.bordered)
+            } label: {
+                Label(showCopied ? "已复制" : "复制路径", systemImage: "doc.on.doc")
             }
+            .buttonStyle(.bordered)
         }
+    }
+
+    private func revealButton(_ path: String) -> some View {
+        Button {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        } label: {
+            Label("在 Finder 中显示", systemImage: "finder")
+        }
+        .buttonStyle(.bordered)
+    }
+
+    private func scanButton(_ path: String) -> some View {
+        Button {
+            onScanHere(URL(fileURLWithPath: path, isDirectory: true))
+        } label: {
+            Label("扫描此目录", systemImage: "scope")
+        }
+        .buttonStyle(.bordered)
+        .disabled(!exists(path))
     }
 
     private func save(path: String) {

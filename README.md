@@ -12,7 +12,7 @@ SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面�
 
 - 使用 squarified treemap 算法按文件/目录大小铺满窗口，面积越大占用越大。
 - 点击目录色块直接进入该目录并重新平铺；点击文件可查看信息。
-- 面包屑导航，工具栏返回上一层（⌘[）。
+- 中间列顶部为细窄面包屑栏，右侧详情栏从顶部到底部独立显示，互不占用。
 - 悬停显示完整路径、大小、子项数量。
 - 侧边栏可快速扫描：主目录、应用程序、用户资源库、整个磁盘，或自选目录。
 - 扫描过程实时显示文件数、已扫描字节，可随时取消；⌘R 重新扫描。
@@ -25,6 +25,14 @@ SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面�
 - 目录不存在时标记仍然保留（适合记录已卸载应用的残留目录），并在列表中显示警告。
 - 支持在 Finder 中显示、复制路径、直接以该目录为根扫描。
 - 标记自动保存为 JSON，重启后恢复。
+
+### 3. 布局与记忆
+
+- 主内容区（窗口减去左侧栏）默认按约 3:1 分配面积图与右侧详情栏。
+- 拖动分隔线可调整左侧栏、右侧栏宽度，宽度会写入 `UserDefaults`，下次启动恢复。
+- 右侧详情栏可通过工具栏按钮收起/展开（⌘⌥R），面积图会占满主内容区。
+- 左侧栏可通过工具栏按钮收起/展开（⌘⌥S）。
+- 窗口位置与大小自动保存，下次启动恢复。
 
 ## 构建运行
 
@@ -51,7 +59,9 @@ xcodebuild -project SpaceVac.xcodeproj \
 | 内容 | 位置 |
 | --- | --- |
 | 目录标记 / 备注 | `~/Library/Application Support/SpaceVac/marks.json` |
-| 上次扫描根目录 | `UserDefaults`，key `lastScanRootPath` |
+| 窗口位置与大小 | `UserDefaults`，key `SpaceVacWindowFrame` |
+| 左侧栏宽度 / 显示状态 | `UserDefaults`，key `sidebarWidth` / `sidebarVisible` |
+| 右侧栏宽度 / 显示状态 | `UserDefaults`，key `inspectorWidth` / `inspectorVisible` |
 
 `marks.json` 是普通 JSON，可直接备份或迁移。
 

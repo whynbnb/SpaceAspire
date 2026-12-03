@@ -2,44 +2,54 @@ import SwiftUI
 
 struct BreadcrumbBar: View {
     let nodes: [DiskNode]
+    let emptyTitle: String
     let onSelect: (Int) -> Void
 
     var body: some View {
         HStack(spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 3) {
-                    ForEach(Array(nodes.enumerated()), id: \.offset) { index, node in
-                        if index > 0 {
-                            Image(systemName: "chevron.compact.right")
-                                .font(.system(size: 9))
-                                .foregroundStyle(.tertiary)
-                        }
-                        Button {
-                            onSelect(index)
-                        } label: {
-                            Text(node.name)
-                                .font(.system(size: 12, weight: index == nodes.count - 1 ? .semibold : .regular))
-                                .foregroundStyle(index == nodes.count - 1 ? Color.primary : Color.secondary)
-                                .lineLimit(1)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            Spacer(minLength: 8)
-
-            if let current = nodes.last {
-                Text(current.sizeString)
-                    .font(.system(size: 11))
-                    .monospacedDigit()
+            if nodes.isEmpty {
+                Text(emptyTitle)
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                Spacer(minLength: 8)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 3) {
+                        ForEach(Array(nodes.enumerated()), id: \.offset) { index, node in
+                            if index > 0 {
+                                Image(systemName: "chevron.compact.right")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            Button {
+                                onSelect(index)
+                            } label: {
+                                Text(node.name)
+                                    .font(.system(size: 12, weight: index == nodes.count - 1 ? .semibold : .regular))
+                                    .foregroundStyle(index == nodes.count - 1 ? Color.primary : Color.secondary)
+                                    .lineLimit(1)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                if let current = nodes.last {
+                    Text(current.sizeString)
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.vertical, 8)
+        .frame(minHeight: 32)
         .background(.bar)
     }
 }

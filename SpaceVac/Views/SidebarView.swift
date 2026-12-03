@@ -1,6 +1,150 @@
 import AppKit
 import SwiftUI
 
+struct PaneDivider: View {
+    @Binding var width: CGFloat
+    let range: ClosedRange<CGFloat>
+    let inverted: Bool
+    let onCommit: () -> Void
+
+    @State private var startWidth: CGFloat?
+
+    var body: some View {
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(width: 1)
+            .overlay {
+                Color.clear
+                    .frame(width: 9)
+                    .contentShape(Rectangle())
+                    .onHover { inside in
+                        if inside {
+                            NSCursor.resizeLeftRight.push()
+                        } else {
+                            NSCursor.pop()
+                        }
+                    }
+                    .gesture(
+                        DragGesture(minimumDistance: 1)
+                            .onChanged { value in
+                                if startWidth == nil {
+                                    startWidth = width
+                                }
+                                let translation = inverted ? -value.translation.width : value.translation.width
+                                let proposed = (startWidth ?? width) + translation
+                                width = min(max(proposed, range.lowerBound), range.upperBound)
+                            }
+                            .onEnded { _ in
+                                startWidth = nil
+                                onCommit()
+                            }
+                    )
+            }
+    }
+}
+
+struct WindowFrameAccessor: NSViewRepresentable {
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        let coordinator = context.coordinator
+
+        DispatchQueue.main.async {
+            guard let window = view.window else { return }
+            coordinator.attach(window)
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    final class Coordinator {
+        private weak var window: NSWindow?
+        private var observers: [NSObjectProtocol] = []
+        private var saveWorkItem: DispatchWorkItem?
+        private let frameKey = "SpaceVacWindowFrame"
+
+        func attach(_ window: NSWindow) {
+            guard self.window == nil else { return }
+            self.window = window
+
+            restoreFrame(for: window)
+            observe(window)
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self, weak window] in
+                guard let self, let window else { return }
+                self.restoreFrame(for: window)
+            }
+        }
+
+        private func observe(_ window: NSWindow) {
+            let center = NotificationCenter.default
+            observers.append(center.addObserver(
+                forName: NSWindow.didResizeNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                self?.scheduleSave()
+            })
+            observers.append(center.addObserver(
+                forName: NSWindow.didMoveNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                self?.scheduleSave()
+            })
+            observers.append(center.addObserver(
+                forName: NSWindow.willCloseNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                self?.saveNow()
+            })
+            observers.append(center.addObserver(
+                forName: NSApplication.willTerminateNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.saveNow()
+            })
+        }
+
+        private func restoreFrame(for window: NSWindow) {
+            guard let saved = UserDefaults.standard.string(forKey: frameKey), !saved.isEmpty else { return }
+            var rect = NSRectFromString(saved)
+            guard rect.width >= 900, rect.height >= 560 else { return }
+
+            if let screen = window.screen ?? NSScreen.main {
+                let visible = screen.visibleFrame
+                rect.size.width = min(rect.width, visible.width)
+                rect.size.height = min(rect.height, visible.height)
+                rect.origin.x = min(max(rect.minX, visible.minX), visible.maxX - rect.width)
+                rect.origin.y = min(max(rect.minY, visible.minY + 40), visible.maxY - rect.height)
+            }
+
+            guard window.frame != rect else { return }
+            window.setFrame(rect, display: false)
+        }
+
+        private func scheduleSave() {
+            saveWorkItem?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                self?.saveNow()
+            }
+            saveWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+        }
+
+        private func saveNow() {
+            guard let window else { return }
+            UserDefaults.standard.set(NSStringFromRect(window.frame), forKey: frameKey)
+        }
+    }
+}
+
 struct SidebarView: View {
     @ObservedObject var explorer: ExplorerModel
     @ObservedObject var notes: NoteStore
