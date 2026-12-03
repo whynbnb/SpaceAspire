@@ -178,8 +178,8 @@ struct TreemapView: View {
                 if let hoveredTile {
                     tooltip(for: hoveredTile.node)
                         .offset(
-                            x: min(max(hoverPoint.x + 14, 8), max(8, geo.size.width - 276)),
-                            y: min(max(hoverPoint.y + 14, 8), max(8, geo.size.height - 118))
+                            x: min(max(hoverPoint.x + 14, 8), max(8, geo.size.width - 292)),
+                            y: min(max(hoverPoint.y + 14, 8), max(8, geo.size.height - 132))
                         )
                 }
             }
@@ -286,21 +286,23 @@ struct TreemapView: View {
     }
 
     private func tooltip(for node: DiskNode) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Image(systemName: node.isDirectory ? "folder.fill" : "doc.fill")
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.primary)
                 Text(node.name)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
             }
             Text(PathUtils.abbreviated(node.url.path))
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11))
+                .foregroundStyle(Color.secondary.opacity(0.95))
                 .lineLimit(2)
                 .truncationMode(.middle)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Label(node.sizeString, systemImage: "internaldrive")
                 if node.isDirectory {
                     Label("\(node.children.count) 项", systemImage: "folder")
@@ -308,20 +310,23 @@ struct TreemapView: View {
                     Label("文件", systemImage: "doc")
                 }
             }
-            .font(.system(size: 10))
-            .foregroundStyle(.secondary)
+            .font(.system(size: 11))
+            .foregroundStyle(Color.secondary.opacity(0.95))
             Text(node.isDirectory ? "点击进入并平铺" : "点击查看")
-                .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 10))
+                .foregroundStyle(Color.secondary.opacity(0.8))
         }
-        .padding(10)
-        .frame(width: 260, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(.white.opacity(0.16), lineWidth: 0.5)
+        .padding(12)
+        .frame(width: 280, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.98))
         )
-        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.primary.opacity(0.12), lineWidth: 0.5)
+        )
+        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .allowsHitTesting(false)
     }
 }
