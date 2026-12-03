@@ -19,7 +19,7 @@ struct SettingsView: View {
         Form {
             Section("扫描排除") {
                 Toggle("排除受保护目录", isOn: $skipProtected)
-                Text("默认排除桌面、文稿、下载、iCloud Drive 与外置卷，避免 macOS 反复弹出授权提示。")
+                Text("默认排除桌面、文稿、下载、iCloud Drive、外置卷，以及音乐、照片图库和 Apple 媒体容器，避免 macOS 反复弹出授权提示。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 

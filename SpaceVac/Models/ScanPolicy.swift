@@ -73,10 +73,23 @@ struct ScanPolicy: Sendable {
     static func protectedPaths() -> Set<String> {
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
         let relative = [
+            // Standard TCC-protected folders on macOS.
             "Desktop",
             "Documents",
             "Downloads",
-            "Library/Mobile Documents"
+            "Library/Mobile Documents",
+            // Apple Music / iTunes media libraries.
+            "Music",
+            "Library/Containers/com.apple.Music",
+            "Library/Containers/com.apple.iTunes",
+            "Library/Group Containers/com.apple.iTunes",
+            "Library/Application Support/com.apple.musiclibrary",
+            // Photos library and its helpers.
+            "Pictures",
+            "Library/Containers/com.apple.Photos",
+            "Library/Containers/com.apple.photolibraryd",
+            "Library/Group Containers/com.apple.Photos",
+            "Library/Photos"
         ]
         return Set(relative.map { home.appendingPathComponent($0, isDirectory: true).path })
     }

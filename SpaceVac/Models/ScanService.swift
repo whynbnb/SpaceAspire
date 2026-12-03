@@ -13,12 +13,22 @@ struct ScanProgress: Sendable {
 /// with many subdirectories this is several times faster than a serial walk,
 /// while each subtree is still walked synchronously to avoid per-file task
 /// overhead.
+///
+/// TCC-sensitive paths are filtered out **before** any resource values are
+/// requested. `contentsOfDirectory` is called with `includingPropertiesForKeys:
+/// nil` so merely listing a directory never touches protected children.
 enum DiskScanner {
     static let fileNodeThreshold: Int64 = 64 * 1024
 
-    private static let resourceKeys: Set<URLResourceKey> = [
+    /// Keys prefetched during directory listing. `totalFileAllocatedSizeKey`
+    /// is intentionally omitted: requesting it on a directory may require
+    /// reading its contents, which triggers TCC prompts for media libraries.
+    private static let entryKeys: Set<URLResourceKey> = [
         .isDirectoryKey,
-        .isSymbolicLinkKey,
+        .isSymbolicLinkKey
+    ]
+
+    private static let sizeKeys: Set<URLResourceKey> = [
         .totalFileAllocatedSizeKey
     ]
 
@@ -32,7 +42,7 @@ enum DiskScanner {
 
         let entries = (try? FileManager.default.contentsOfDirectory(
             at: rootURL,
-            includingPropertiesForKeys: Array(resourceKeys),
+            includingPropertiesForKeys: Array(entryKeys),
             options: []
         )) ?? []
         let validEntries = entries.filter { !policy.contains($0) }
@@ -150,9 +160,10 @@ enum DiskScanner {
         isRoot: Bool
     ) -> DiskNode? {
         if shared.isCancelled { return nil }
+        // Filter before touching the path with any resourceValues call.
         if !isRoot && policy.contains(url) { return nil }
 
-        guard let values = try? url.resourceValues(forKeys: resourceKeys) else { return nil }
+        guard let values = try? url.resourceValues(forKeys: entryKeys) else { return nil }
         if values.isSymbolicLink == true { return nil }
 
         let name = displayName(for: url)
@@ -160,7 +171,7 @@ enum DiskScanner {
         if values.isDirectory == true {
             let entries = (try? FileManager.default.contentsOfDirectory(
                 at: url,
-                includingPropertiesForKeys: Array(resourceKeys),
+                includingPropertiesForKeys: Array(entryKeys),
                 options: []
             )) ?? []
 
@@ -205,7 +216,8 @@ enum DiskScanner {
                 hiddenBytes: max(0, totalSize - childBytes)
             )
         } else {
-            let size = Int64(values.totalFileAllocatedSize ?? 0)
+            let sizeValues = try? url.resourceValues(forKeys: sizeKeys)
+            let size = Int64(sizeValues?.totalFileAllocatedSize ?? 0)
             shared.add(files: 1, bytes: size)
             return DiskNode(
                 url: url,
