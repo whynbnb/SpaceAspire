@@ -264,12 +264,15 @@ struct TreemapView: View {
                             .lineLimit(1)
                     }
                 }
-                .frame(width: rect.width, height: rect.height)
+                // Keep text at its ideal size; scaling/animating a text layer
+                // rasterizes it and makes glyphs look blurry mid-animation.
+                .fixedSize()
+                .animation(nil, value: tile.rect)
             }
         }
         .frame(width: max(0, rect.width), height: max(0, rect.height))
         .position(x: rect.midX, y: rect.midY)
-        .transition(.scale(scale: 0.9).combined(with: .opacity))
+        .transition(.opacity)
         .animation(
             .spring(response: 0.42, dampingFraction: 0.82, blendDuration: 0.15),
             value: tile.rect
