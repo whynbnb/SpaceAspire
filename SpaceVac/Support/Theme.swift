@@ -8,11 +8,50 @@ private enum Formatters {
         formatter.isAdaptive = true
         return formatter
     }()
+
+    /// Live scanning progress needs a constant number of fraction digits so
+    /// the status bar does not jitter when the adaptive formatter switches
+    /// between "408.5 GB" and "409 GB" every frame.
+    static let progressNumber: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.minimumFractionDigits = 1
+        formatter.maximumFractionDigits = 1
+        formatter.usesGroupingSeparator = true
+        return formatter
+    }()
 }
 
 extension Int64 {
     var fileSizeString: String {
         Formatters.bytes.string(fromByteCount: self)
+    }
+
+    /// Fixed one-decimal size string used only by the scanning status bar.
+    var scanProgressSizeString: String {
+        let value = Double(self)
+        let magnitude = abs(value)
+        let scaled: Double
+        let unit: String
+        switch magnitude {
+        case let v where v >= 1_000_000_000_000:
+            scaled = value / 1_000_000_000_000
+            unit = "TB"
+        case let v where v >= 1_000_000_000:
+            scaled = value / 1_000_000_000
+            unit = "GB"
+        case let v where v >= 1_000_000:
+            scaled = value / 1_000_000
+            unit = "MB"
+        case let v where v >= 1_000:
+            scaled = value / 1_000
+            unit = "KB"
+        default:
+            scaled = value
+            unit = "B"
+        }
+        let number = Formatters.progressNumber.string(from: NSNumber(value: scaled)) ?? "0.0"
+        return "\(number) \(unit)"
     }
 }
 
