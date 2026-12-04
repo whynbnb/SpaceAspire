@@ -35,9 +35,11 @@ enum DiskScanner {
     nonisolated static func scan(
         root: URL,
         policy: ScanPolicy,
-        progress: @escaping (ScanProgress) -> Void
+        progress: @escaping (ScanProgress) -> Void,
+        onPartial: ((DiskNode) -> Void)? = nil
     ) async -> DiskNode? {
         let rootURL = root.standardizedFileURL
+        let rootName = displayName(for: rootURL)
         let shared = SharedState(progress: progress)
 
         let entries = (try? FileManager.default.contentsOfDirectory(
@@ -63,8 +65,24 @@ enum DiskScanner {
 
                 var collected: [(Int, DiskNode?)] = []
                 collected.reserveCapacity(validEntries.count)
+                var lastPartial = Date()
+
                 for await result in group {
                     collected.append(result)
+
+                    if let onPartial, !Task.isCancelled {
+                        // Throttle partial tree updates to keep UI responsive.
+                        let now = Date()
+                        let isLast = collected.count == validEntries.count
+                        if isLast || now.timeIntervalSince(lastPartial) >= 0.12 {
+                            lastPartial = now
+                            onPartial(buildRoot(
+                                url: rootURL,
+                                name: rootName,
+                                from: collected
+                            ))
+                        }
+                    }
                 }
                 return collected
             }
@@ -73,8 +91,17 @@ enum DiskScanner {
         }
 
         if Task.isCancelled { return nil }
+        return buildRoot(url: rootURL, name: rootName, from: results)
+    }
 
-        let sorted = results.sorted { $0.0 < $1.0 }
+    /// Builds a root node from the top-level results collected so far. Used
+    /// both for throttled live updates and for the final complete tree.
+    private static func buildRoot(
+        url: URL,
+        name: String,
+        from collected: [(Int, DiskNode?)]
+    ) -> DiskNode {
+        let sorted = collected.sorted { $0.0 < $1.0 }
         var children: [DiskNode] = []
         var totalSize: Int64 = 0
         var totalFiles = 0
@@ -97,8 +124,8 @@ enum DiskScanner {
 
         let childBytes = children.reduce(Int64(0)) { $0 + $1.size }
         return DiskNode(
-            url: rootURL,
-            name: displayName(for: rootURL),
+            url: url,
+            name: name,
             isDirectory: true,
             size: totalSize,
             fileCount: totalFiles,

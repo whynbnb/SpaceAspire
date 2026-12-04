@@ -5,6 +5,7 @@ struct SettingsView: View {
     @AppStorage("skipProtectedPaths") private var skipProtected = true
     @AppStorage("skipSensitivePaths") private var skipSensitive = true
     @AppStorage("customExcludedPaths") private var customExclusions = ""
+    @AppStorage("liveTreemap") private var liveTreemap = true
 
     @State private var newPath = ""
 
@@ -17,6 +18,13 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("显示") {
+                Toggle("扫描时动态显示色块", isOn: $liveTreemap)
+                Text("开启后，扫描过程中会逐步显示已完成的目录色块；期间可随时点击、进入目录或预览，不会中断扫描。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("扫描排除") {
                 Toggle("排除受保护目录", isOn: $skipProtected)
                 Text("默认排除桌面、文稿、下载、iCloud Drive、外置卷，以及音乐、照片图库和 Apple 媒体容器，避免 macOS 反复弹出授权提示。")

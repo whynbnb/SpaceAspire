@@ -58,22 +58,55 @@ final class ExplorerModel: ObservableObject {
         errorMessage = nil
 
         let startedAt = Date()
-        scanTask = Task { [weak self] in
-            let effectivePolicy = policy ?? ScanPolicy.current
-            let node = await DiskScanner.scan(root: target, policy: effectivePolicy) { progress in
-                Task { @MainActor [weak self] in
-                    guard let self, self.scanID == id, self.isScanning else { return }
-                    self.scannedFiles = progress.files
-                    self.scannedBytes = progress.bytes
+        let live = UserDefaults.standard.object(forKey: "liveTreemap") as? Bool ?? true
+
+        let progressHandler: (ScanProgress) -> Void = { progress in
+            Task { @MainActor [weak self] in
+                guard let self, self.scanID == id, self.isScanning else { return }
+                self.scannedFiles = progress.files
+                self.scannedBytes = progress.bytes
+            }
+        }
+        let partialHandler: ((DiskNode) -> Void)? = live ? { partial in
+            // Live tiles arrive on a background task; hop to MainActor and
+            // only replace the root. Never touch stack/selectedNode so the
+            // user can drill into a folder or preview while scanning.
+            Task { @MainActor [weak self] in
+                guard let self, self.scanID == id, self.isScanning else { return }
+                self.root = partial
+                if self.selectedNode == nil {
+                    self.selectedNode = partial
                 }
             }
+        } : nil
+
+        scanTask = Task { [weak self] in
+            let effectivePolicy = policy ?? ScanPolicy.current
+            let node = await DiskScanner.scan(
+                root: target,
+                policy: effectivePolicy,
+                progress: progressHandler,
+                onPartial: partialHandler
+            )
 
             guard let self, self.scanID == id else { return }
             self.isScanning = false
             if let node {
                 self.root = node
-                self.stack = []
-                self.selectedNode = node
+                if live, !self.stack.isEmpty, let deepest = self.stack.last {
+                    // Re-resolve the user's drill-down path in the final tree
+                    // so interaction during live updates is preserved.
+                    if let hit = Self.find(path: PathUtils.canonical(deepest.url.path), in: node, trail: []) {
+                        self.stack = hit.trail
+                        self.selectedNode = hit.node
+                    } else {
+                        self.stack = []
+                        self.selectedNode = node
+                    }
+                } else {
+                    self.stack = []
+                    self.selectedNode = node
+                }
                 self.lastScanDuration = Date().timeIntervalSince(startedAt)
             } else if !Task.isCancelled {
                 self.errorMessage = "无法读取 \(target.path)。请检查目录权限后重试。"

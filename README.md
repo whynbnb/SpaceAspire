@@ -19,6 +19,7 @@ SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面�
 - 悬停显示完整路径、大小、子项数量。
 - 侧边栏可快速扫描：主目录、应用程序、用户资源库、整个磁盘，或自选目录。
 - 扫描过程实时显示文件数、已扫描字节，可随时取消；⌘R 重新扫描。
+- 设置中可开启“扫描时动态显示色块”（默认开启）：已完成的目录会在扫描过程中逐步出现；期间可随时点击、进入目录、快速预览或在 Finder 中打开，这些操作不会中断扫描。
 
 ### 2. 目录标记与备注
 
@@ -74,6 +75,7 @@ xcodebuild -project SpaceVac.xcodeproj \
 | --- | --- |
 | 目录标记 / 备注 | `~/Library/Application Support/SpaceVac/marks.json` |
 | 扫描排除设置 | `UserDefaults`，key `skipProtectedPaths` / `skipSensitivePaths` / `customExcludedPaths` |
+| 动态色块开关 | `UserDefaults`，key `liveTreemap`（默认开启） |
 | 窗口位置与大小 | `UserDefaults`，key `SpaceVacWindowFrame` |
 | 左侧栏宽度 | `UserDefaults`，key `sidebarWidth` |
 | 右侧栏宽度 / 显示状态 | `UserDefaults`，key `inspectorWidth` / `inspectorVisible` |
