@@ -55,6 +55,42 @@ enum DiskScanner {
         }
 
         var completed: [Int: DiskNode] = [:]
+        let completedLock = NSLock()
+
+        // Partial emission is driven by file progress, not by subtree
+        // completion. A 130 GB folder may take many seconds to finish, but
+        // its running size must reach the UI continuously.
+        let runningSlots = slots
+        var lastEmit = Date()
+        let emitPartial: (_ force: Bool) -> Void = { force in
+            let now = Date()
+            guard force || now.timeIntervalSince(lastEmit) >= 0.1 else { return }
+            lastEmit = now
+            guard let onPartial, !Task.isCancelled else { return }
+            let running = shared.runningSizes()
+            completedLock.lock()
+            let done = completed
+            completedLock.unlock()
+            let merged = runningSlots.map { index, shallow -> (Int, DiskNode?) in
+                if let finished = done[index] { return (index, finished) }
+                guard let shallow else { return (index, nil) }
+                if let size = running[index], size > shallow.size {
+                    let grown = DiskNode(
+                        url: shallow.url,
+                        name: shallow.name,
+                        isDirectory: shallow.isDirectory,
+                        size: size,
+                        fileCount: shallow.fileCount,
+                        children: [],
+                        hiddenBytes: shallow.hiddenBytes
+                    )
+                    return (index, grown)
+                }
+                return (index, shallow)
+            }
+            onPartial(buildRoot(url: rootURL, name: rootName, from: merged))
+        }
+        shared.onProgress = { emitPartial(false) }
 
         let results = await withTaskCancellationHandler {
             await withTaskGroup(of: (Int, DiskNode?).self) { group in
@@ -70,46 +106,17 @@ enum DiskScanner {
                     }
                 }
 
-                var lastPartial = Date()
-                var finished = 0
-
                 for await (index, node) in group {
-                    finished += 1
                     if let node {
+                        completedLock.lock()
                         completed[index] = node
+                        completedLock.unlock()
                     }
-
-                    if let onPartial, !Task.isCancelled {
-                        let now = Date()
-                        let isLast = finished == validEntries.count
-                        if isLast || now.timeIntervalSince(lastPartial) >= 0.12 {
-                            lastPartial = now
-                            let running = shared.runningSizes()
-                            let merged = slots.map { index, shallow -> (Int, DiskNode?) in
-                                if let done = completed[index] { return (index, done) }
-                                guard let shallow else { return (index, nil) }
-                                // Pending slot: use the live bytes reported by
-                                // its worker for each file it has scanned.
-                                if let size = running[index], size > shallow.size {
-                                    let grown = DiskNode(
-                                        url: shallow.url,
-                                        name: shallow.name,
-                                        isDirectory: shallow.isDirectory,
-                                        size: size,
-                                        fileCount: shallow.fileCount,
-                                        children: [],
-                                        hiddenBytes: shallow.hiddenBytes
-                                    )
-                                    return (index, grown)
-                                }
-                                return (index, shallow)
-                            }
-                            onPartial(buildRoot(url: rootURL, name: rootName, from: merged))
-                        }
-                    }
+                    // Final refresh for this completed slot.
+                    emitPartial(true)
                 }
-                return slots.map { index, shallow in
-                    (index, completed[index] ?? shallow)
+                return runningSlots.map { index, shallow in
+                    (index: index, node: (completed[index] ?? shallow) as DiskNode?)
                 }
             }
         } onCancel: {
@@ -187,6 +194,7 @@ enum DiskScanner {
         private var lastEmit = Date()
         private var cancelledFlag = false
         private var running: [Int: Int64] = [:]
+        var onProgress: (() -> Void)?
 
         init(progress: @escaping (ScanProgress) -> Void) {
             self.progress = progress
@@ -218,6 +226,7 @@ enum DiskScanner {
                 let snapshot = ScanProgress(files: self.files, bytes: self.bytes)
                 lock.unlock()
                 progress(snapshot)
+                onProgress?()
             } else {
                 lock.unlock()
             }
