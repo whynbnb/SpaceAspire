@@ -135,8 +135,12 @@ struct ContentView: View {
                 }
             }
         }
+        .navigationSplitViewStyle(.balanced)
         .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
+            // One unified primary-action group, like Custocub: mixing a
+            // .navigation group with .primaryAction splits the native toolbar
+            // into two titled halves with a separator down the middle.
+            ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     explorer.goUp()
                     detailPath = explorer.current?.url.path
@@ -155,9 +159,7 @@ struct ContentView: View {
                 }
                 .keyboardShortcut("r", modifiers: .command)
                 .help("重新扫描 (⌘R)")
-            }
 
-            ToolbarItem(placement: .primaryAction) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.18)) {
                         inspectorVisible.toggle()
@@ -167,23 +169,19 @@ struct ContentView: View {
                 }
                 .keyboardShortcut("r", modifiers: [.command, .option])
                 .help("显示/隐藏右侧栏 (⌘⌥R)")
-            }
 
-            ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button {
                         showMarks = true
                     } label: {
                         Label("标记", systemImage: "bookmark")
                     }
-                    .keyboardShortcut("b", modifiers: .command)
                 } label: {
                     Label("更多", systemImage: "ellipsis.circle")
                 }
                 .help("更多操作")
             }
         }
-        .navigationTitle("SpaceVac")
         .background(WindowFrameAccessor())
         .task {
             if explorer.root == nil && !explorer.isScanning {
