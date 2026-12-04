@@ -9,20 +9,14 @@ struct ScanProgress: Sendable {
 /// while individual file nodes below `fileNodeThreshold` are pruned to keep
 /// the tree (and the treemap) responsive on huge folders.
 ///
-/// Top-level entries are scanned concurrently via a task group. On folders
-/// with many subdirectories this is several times faster than a serial walk,
-/// while each subtree is still walked synchronously to avoid per-file task
-/// overhead.
-///
-/// TCC-sensitive paths are filtered out **before** any resource values are
-/// requested. `contentsOfDirectory` is called with `includingPropertiesForKeys:
-/// nil` so merely listing a directory never touches protected children.
+/// Top-level entries are scanned concurrently via a task group. During the
+/// scan, a partial tree is emitted that keeps every top-level slot: completed
+/// entries use their full subtree, pending entries use the directory's own
+/// allocated size so the first screen is honest and never collapses to one
+/// tile.
 enum DiskScanner {
     static let fileNodeThreshold: Int64 = 64 * 1024
 
-    /// Keys prefetched during directory listing. `totalFileAllocatedSizeKey`
-    /// is intentionally omitted: requesting it on a directory may require
-    /// reading its contents, which triggers TCC prompts for media libraries.
     private static let entryKeys: Set<URLResourceKey> = [
         .isDirectoryKey,
         .isSymbolicLinkKey
@@ -49,36 +43,21 @@ enum DiskScanner {
         )) ?? []
         let validEntries = entries.filter { !policy.contains($0) }
 
-        // Emit an immediate skeleton so the first screen appears without
-        // waiting for any subtree to finish. Direct children are cheap to
-        // inspect; directories get a tiny placeholder until their real size
-        // arrives from the concurrent scan.
-        if let onPartial, !Task.isCancelled {
-            var skeleton: [(Int, DiskNode?)] = []
-            skeleton.reserveCapacity(validEntries.count)
-            for (index, entry) in validEntries.enumerated() {
-                guard let values = try? entry.resourceValues(forKeys: entryKeys),
-                      values.isSymbolicLink != true else { continue }
-                let isDir = values.isDirectory == true
-                let size: Int64
-                if isDir {
-                    size = 1
-                } else {
-                    let detail = try? entry.resourceValues(forKeys: sizeKeys)
-                    size = Int64(detail?.totalFileAllocatedSize ?? 1)
-                }
-                let node = DiskNode(
-                    url: entry,
-                    name: displayName(for: entry),
-                    isDirectory: isDir,
-                    size: max(1, size),
-                    fileCount: isDir ? 0 : 1,
-                    children: []
-                )
-                skeleton.append((index, node))
-            }
-            onPartial(buildRoot(url: rootURL, name: rootName, from: skeleton))
+        // Initial honest tree: each top-level entry with its own allocated
+        // size. Directories show the size stored in the directory entry
+        // itself (not a fake 1 byte), then grow as their subtree is scanned.
+        var slots: [(Int, DiskNode?)] = []
+        slots.reserveCapacity(validEntries.count)
+        for (index, entry) in validEntries.enumerated() {
+            guard let node = shallowNode(for: entry) else { continue }
+            slots.append((index, node))
         }
+        if let onPartial, !Task.isCancelled {
+            onPartial(buildRoot(url: rootURL, name: rootName, from: slots))
+        }
+
+        // Result for each index once its full subtree is done.
+        var completed: [Int: DiskNode] = [:]
 
         let results = await withTaskCancellationHandler {
             await withTaskGroup(of: (Int, DiskNode?).self) { group in
@@ -94,28 +73,32 @@ enum DiskScanner {
                     }
                 }
 
-                var collected: [(Int, DiskNode?)] = []
-                collected.reserveCapacity(validEntries.count)
                 var lastPartial = Date()
+                var finished = 0
 
-                for await result in group {
-                    collected.append(result)
+                for await (index, node) in group {
+                    finished += 1
+                    if let node {
+                        completed[index] = node
+                    }
 
                     if let onPartial, !Task.isCancelled {
-                        // Throttle partial tree updates to keep UI responsive.
                         let now = Date()
-                        let isLast = collected.count == validEntries.count
-                        if isLast || now.timeIntervalSince(lastPartial) >= 0.18 {
+                        let isLast = finished == validEntries.count
+                        if isLast || now.timeIntervalSince(lastPartial) >= 0.16 {
                             lastPartial = now
-                            onPartial(buildRoot(
-                                url: rootURL,
-                                name: rootName,
-                                from: collected
-                            ))
+                            // Replace only finished slots; keep shallow nodes
+                            // for the rest so no tile ever disappears.
+                            let merged = slots.map { index, shallow -> (Int, DiskNode?) in
+                                (index, completed[index] ?? shallow)
+                            }
+                            onPartial(buildRoot(url: rootURL, name: rootName, from: merged))
                         }
                     }
                 }
-                return collected
+                return slots.map { index, shallow in
+                    (index, completed[index] ?? shallow)
+                }
             }
         } onCancel: {
             shared.cancel()
@@ -125,14 +108,32 @@ enum DiskScanner {
         return buildRoot(url: rootURL, name: rootName, from: results)
     }
 
-    /// Builds a root node from the top-level results collected so far. Used
-    /// both for throttled live updates and for the final complete tree.
+    /// A node built only from the entry's own attributes — no subtree walk.
+    private static func shallowNode(for url: URL) -> DiskNode? {
+        guard let values = try? url.resourceValues(forKeys: entryKeys),
+              values.isSymbolicLink != true else { return nil }
+        let isDir = values.isDirectory == true
+        // totalFileAllocatedSize on a directory is the directory entry's own
+        // allocated size (usually a few KB), an honest lower bound.
+        let detail = try? url.resourceValues(forKeys: sizeKeys)
+        let size = Int64(detail?.totalFileAllocatedSize ?? 0)
+        return DiskNode(
+            url: url,
+            name: displayName(for: url),
+            isDirectory: isDir,
+            size: size,
+            fileCount: isDir ? 0 : 1,
+            children: []
+        )
+    }
+
+    /// Builds a root node from the top-level slots collected so far.
     private static func buildRoot(
         url: URL,
         name: String,
-        from collected: [(Int, DiskNode?)]
+        from slots: [(Int, DiskNode?)]
     ) -> DiskNode {
-        let sorted = collected.sorted { $0.0 < $1.0 }
+        let sorted = slots.sorted { $0.0 < $1.0 }
         var children: [DiskNode] = []
         var totalSize: Int64 = 0
         var totalFiles = 0

@@ -269,7 +269,11 @@ struct TreemapView: View {
         }
         .frame(width: max(0, rect.width), height: max(0, rect.height))
         .position(x: rect.midX, y: rect.midY)
-        .animation(.easeInOut(duration: 0.12), value: tile.rect)
+        .transition(.scale(scale: 0.9).combined(with: .opacity))
+        .animation(
+            .spring(response: 0.42, dampingFraction: 0.82, blendDuration: 0.15),
+            value: tile.rect
+        )
     }
 
     private func truncated(_ text: String, width: CGFloat, fontSize: CGFloat) -> String {
