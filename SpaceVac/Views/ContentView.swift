@@ -7,6 +7,7 @@ struct ContentView: View {
     @StateObject private var notes = NoteStore()
     @State private var detailPath: String?
     @State private var quickLook = QuickLookPreviewer()
+    @State private var appPreviewURL: URL?
 
     @AppStorage("inspectorVisible") private var inspectorVisible = true
 
@@ -88,7 +89,11 @@ struct ContentView: View {
                                 explorer.scan(url: node.url)
                             },
                             onPreview: { node in
-                                quickLook.preview(node.url)
+                                if node.url.pathExtension.lowercased() == "app" {
+                                    appPreviewURL = node.url
+                                } else {
+                                    quickLook.preview(node.url)
+                                }
                             }
                         )
 
@@ -208,6 +213,14 @@ struct ContentView: View {
             Button("好") { explorer.errorMessage = nil }
         } message: {
             Text(explorer.errorMessage ?? "")
+        }
+        .sheet(isPresented: Binding(
+            get: { appPreviewURL != nil },
+            set: { if !$0 { appPreviewURL = nil } }
+        )) {
+            if let url = appPreviewURL {
+                AppInfoPreview(url: url) { appPreviewURL = nil }
+            }
         }
     }
 
