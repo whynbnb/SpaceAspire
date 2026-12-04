@@ -51,24 +51,21 @@ enum DiskScanner {
             slots.append((index, node))
         }
         if let onPartial, !Task.isCancelled {
-            onPartial(buildRoot(url: rootURL, name: rootName, from: slots, order: StableOrder(threshold: 0)))
+            onPartial(buildRoot(url: rootURL, name: rootName, from: slots))
         }
 
         var completed: [Int: DiskNode] = [:]
         let completedLock = NSLock()
-        // Hysteresis keeps the visual order stable during live updates: two
-        // tiles only swap when one is clearly larger than the other. Without
-        // it, near-equal sizes swap on every 0.1 s tick and the treemap jitters.
-        let liveOrder = StableOrder(threshold: 0.15)
 
-        // Partial emission is driven by file progress, not by subtree
-        // completion. A 130 GB folder may take many seconds to finish, but
-        // its running size must reach the UI continuously.
+        // Batch updates: file progress arrives continuously, but rebuilding
+        // and re-sorting the whole tree on every tick causes tiles to swap
+        // positions constantly. Accumulate running sizes and land a coherent
+        // update every 0.5 s instead.
         let runningSlots = slots
         var lastEmit = Date()
         let emitPartial: (_ force: Bool) -> Void = { force in
             let now = Date()
-            guard force || now.timeIntervalSince(lastEmit) >= 0.2 else { return }
+            guard force || now.timeIntervalSince(lastEmit) >= 0.5 else { return }
             lastEmit = now
             guard let onPartial, !Task.isCancelled else { return }
             let running = shared.runningSizes()
@@ -92,7 +89,7 @@ enum DiskScanner {
                 }
                 return (index, shallow)
             }
-            onPartial(buildRoot(url: rootURL, name: rootName, from: merged, order: liveOrder))
+            onPartial(buildRoot(url: rootURL, name: rootName, from: merged))
         }
         shared.onProgress = { emitPartial(false) }
 
@@ -128,7 +125,7 @@ enum DiskScanner {
         }
 
         if Task.isCancelled { return nil }
-        return buildRoot(url: rootURL, name: rootName, from: results, order: StableOrder(threshold: 0))
+        return buildRoot(url: rootURL, name: rootName, from: results)
     }
 
     /// A node built only from the entry's own attributes — no subtree walk.
@@ -152,11 +149,10 @@ enum DiskScanner {
     private static func buildRoot(
         url: URL,
         name: String,
-        from slots: [(Int, DiskNode?)],
-        order: StableOrder
+        from slots: [(Int, DiskNode?)]
     ) -> DiskNode {
         let sorted = slots.sorted { $0.0 < $1.0 }
-        var candidates: [DiskNode] = []
+        var children: [DiskNode] = []
         var totalSize: Int64 = 0
         var totalFiles = 0
 
@@ -165,11 +161,16 @@ enum DiskScanner {
             totalSize += node.size
             totalFiles += node.fileCount
             if node.isDirectory || node.size >= fileNodeThreshold {
-                candidates.append(node)
+                children.append(node)
             }
         }
 
-        let children = order.ordered(candidates)
+        children.sort { lhs, rhs in
+            if lhs.size == rhs.size {
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+            return lhs.size > rhs.size
+        }
 
         let childBytes = children.reduce(Int64(0)) { $0 + $1.size }
         return DiskNode(
@@ -181,45 +182,6 @@ enum DiskScanner {
             children: children,
             hiddenBytes: max(0, totalSize - childBytes)
         )
-    }
-
-    /// Keeps a stable visual order across partial updates. Two items only
-    /// swap when the smaller one is more than `threshold` behind the larger
-    /// one. This avoids rapid back-and-forth swaps when sizes are close.
-    private final class StableOrder {
-        private let bucket: Double
-        private var order: [String] = []
-
-        init(threshold: Double) {
-            // Bucket width as a growth ratio: 1.15 means sizes within ~15%
-            // land in the same bucket and never swap places.
-            self.bucket = threshold > 0 ? log(1.0 + threshold) : 0
-        }
-
-        /// Returns nodes in a stable descending order. Sizes are quantized
-        /// into logarithmic buckets; items in the same bucket keep their
-        /// previous relative order so near-equal tiles stop swapping.
-        func ordered(_ nodes: [DiskNode]) -> [DiskNode] {
-            let byID = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0) })
-            let previousIndex = Dictionary(
-                uniqueKeysWithValues: order.enumerated().map { ($0.element, $0.offset) }
-            )
-
-            let ranked: [(node: DiskNode, rank: Int, prev: Int)] = nodes.map { node in
-                let size = Double(max(1, node.size))
-                let rank = bucket > 0 ? Int(floor(log(size) / bucket)) : Int(size)
-                return (node, rank, previousIndex[node.id] ?? Int.max)
-            }
-
-            let sorted = ranked.sorted { a, b in
-                if a.rank != b.rank { return a.rank > b.rank }
-                if a.prev != b.prev { return a.prev < b.prev }
-                return a.node.name.localizedStandardCompare(b.node.name) == .orderedAscending
-            }
-
-            order = sorted.map(\.node.id)
-            return sorted.map(\.node)
-        }
     }
 
     /// Shared, lock-protected counters, progress reporting, and per-slot

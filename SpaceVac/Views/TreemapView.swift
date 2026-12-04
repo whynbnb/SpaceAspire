@@ -274,7 +274,7 @@ struct TreemapView: View {
         .position(x: rect.midX, y: rect.midY)
         .transition(.opacity)
         .animation(
-            .easeOut(duration: 0.16),
+            .spring(response: 0.42, dampingFraction: 0.82, blendDuration: 0.15),
             value: tile.rect
         )
     }
