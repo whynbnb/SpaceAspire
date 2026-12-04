@@ -26,7 +26,7 @@ struct BreadcrumbBar: View {
                             Button {
                                 onSelect(index)
                             } label: {
-                                Text(node.name)
+                                Text(node.displayName)
                                     .font(.system(size: 12, weight: index == nodes.count - 1 ? .semibold : .regular))
                                     .foregroundStyle(index == nodes.count - 1 ? Color.primary : Color.secondary)
                                     .lineLimit(1)

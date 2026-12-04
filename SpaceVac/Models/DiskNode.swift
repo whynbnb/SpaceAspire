@@ -3,7 +3,10 @@ import Foundation
 struct DiskNode: Identifiable, Hashable, Sendable {
     let id: String
     let url: URL
+    /// Real filesystem name (last path component).
     let name: String
+    /// Name as shown in Finder (localized bundle name for apps).
+    let displayName: String
     let isDirectory: Bool
     let size: Int64
     let fileCount: Int
@@ -24,6 +27,7 @@ struct DiskNode: Identifiable, Hashable, Sendable {
         self.id = url.path
         self.url = url
         self.name = name
+        self.displayName = Self.finderName(for: url, fallback: name)
         self.isDirectory = isDirectory
         self.size = size
         self.fileCount = fileCount
@@ -32,6 +36,17 @@ struct DiskNode: Identifiable, Hashable, Sendable {
     }
 
     var sizeString: String { size.fileSizeString }
+
+    /// Finder-localized name for app bundles and other localized packages.
+    /// Falls back to the filesystem name for ordinary files and folders.
+    private static func finderName(for url: URL, fallback: String) -> String {
+        let path = url.path
+        let ext = (url.pathExtension as NSString).lowercased
+        let isBundle = ["app", "bundle", "framework", "plugin", "prefPane", "qlgenerator"].contains(ext)
+        guard isBundle else { return fallback }
+        let localized = FileManager.default.displayName(atPath: path)
+        return localized.isEmpty ? fallback : localized
+    }
 
     var visibleChildren: [DiskNode] {
         children.filter { $0.size > 0 }

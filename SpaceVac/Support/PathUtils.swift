@@ -17,7 +17,7 @@ enum PathUtils {
 
     static func displayName(for path: String) -> String {
         let url = URL(fileURLWithPath: path)
-        let last = url.lastPathComponent
-        return last.isEmpty ? path : last
+        let localized = FileManager.default.displayName(atPath: path)
+        return localized.isEmpty ? url.lastPathComponent : localized
     }
 }

@@ -261,7 +261,7 @@ struct TreemapView: View {
 
         let fontSize: CGFloat = rect.height > 54 ? 12 : 10
         let hasSubtitle = rect.height > 44
-        let label = truncated(node.name, width: rect.width - 12, fontSize: fontSize)
+        let label = truncated(node.displayName, width: rect.width - 12, fontSize: fontSize)
 
         let title = Text(label)
             .font(.system(size: fontSize, weight: .semibold))
@@ -347,7 +347,7 @@ struct TreemapView: View {
                 Image(systemName: node.isDirectory ? "folder.fill" : "doc.fill")
                     .font(.system(size: 13))
                     .foregroundStyle(.primary)
-                Text(node.name)
+                Text(node.displayName)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -358,6 +358,13 @@ struct TreemapView: View {
                 .lineLimit(2)
                 .truncationMode(.middle)
                 .fixedSize(horizontal: false, vertical: true)
+            if node.name != node.displayName {
+                Text("实际名称：\(node.name)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.secondary.opacity(0.85))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
             HStack(spacing: 12) {
                 Label(node.sizeString, systemImage: "internaldrive")
                 if node.isDirectory {
