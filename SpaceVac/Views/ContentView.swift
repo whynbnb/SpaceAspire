@@ -74,6 +74,17 @@ struct ContentView: View {
                             },
                             onDrill: { node in
                                 explorer.open(node)
+                            },
+                            onOpenInFinder: { node in
+                                NSWorkspace.shared.activateFileViewerSelecting([node.url])
+                            },
+                            onCopyPath: { node in
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(node.url.path, forType: .string)
+                            },
+                            onScanHere: { node in
+                                detailPath = nil
+                                explorer.scan(url: node.url)
                             }
                         )
 

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct TreemapTile: Identifiable {
@@ -128,9 +129,13 @@ struct TreemapView: View {
     let isLoading: Bool
     let onSelect: (DiskNode) -> Void
     let onDrill: (DiskNode) -> Void
+    let onOpenInFinder: (DiskNode) -> Void
+    let onCopyPath: (DiskNode) -> Void
+    let onScanHere: (DiskNode) -> Void
 
     @State private var hoveredID: String?
     @State private var hoverPoint: CGPoint = .zero
+    @State private var contextNode: DiskNode?
 
     var body: some View {
         GeometryReader { geo in
@@ -155,7 +160,9 @@ struct TreemapView: View {
                         switch phase {
                         case .active(let location):
                             hoverPoint = location
-                            hoveredID = tiles.first { $0.rect.contains(location) }?.id
+                            let hit = tiles.first { $0.rect.contains(location) }
+                            hoveredID = hit?.id
+                            if hit != nil { contextNode = hit?.node }
                         case .ended:
                             hoveredID = nil
                         }
@@ -173,6 +180,11 @@ struct TreemapView: View {
                                 }
                             }
                     )
+            }
+            .contextMenu {
+                if let node = contextNode {
+                    contextMenu(for: node)
+                }
             }
             .overlay(alignment: .topLeading) {
                 if let hoveredTile {
@@ -285,6 +297,43 @@ struct TreemapView: View {
         return Color(hue: hue, saturation: saturation, brightness: brightness)
     }
 
+    @ViewBuilder
+    private func contextMenu(for node: DiskNode) -> some View {
+        Button {
+            onSelect(node)
+            if node.isDirectory {
+                onDrill(node)
+            } else {
+                NSWorkspace.shared.open(node.url)
+            }
+        } label: {
+            Label(node.isDirectory ? "打开并平铺" : "打开", systemImage: node.isDirectory ? "square.grid.2x2" : "arrow.right.circle")
+        }
+
+        Divider()
+
+        Button {
+            onOpenInFinder(node)
+        } label: {
+            Label("在 Finder 中显示", systemImage: "finder")
+        }
+
+        Button {
+            onCopyPath(node)
+        } label: {
+            Label("复制路径", systemImage: "doc.on.doc")
+        }
+
+        if node.isDirectory {
+            Divider()
+            Button {
+                onScanHere(node)
+            } label: {
+                Label("以此目录重新扫描", systemImage: "scope")
+            }
+        }
+    }
+
     private func tooltip(for node: DiskNode) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
@@ -312,7 +361,7 @@ struct TreemapView: View {
             }
             .font(.system(size: 11))
             .foregroundStyle(Color.secondary.opacity(0.95))
-            Text(node.isDirectory ? "点击进入并平铺" : "点击查看")
+            Text(node.isDirectory ? "点击进入并平铺 · 右键更多操作" : "点击查看 · 右键更多操作")
                 .font(.system(size: 10))
                 .foregroundStyle(Color.secondary.opacity(0.8))
         }
