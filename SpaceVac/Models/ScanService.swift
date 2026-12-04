@@ -9,11 +9,10 @@ struct ScanProgress: Sendable {
 /// while individual file nodes below `fileNodeThreshold` are pruned to keep
 /// the tree (and the treemap) responsive on huge folders.
 ///
-/// Top-level entries are scanned concurrently via a task group. During the
-/// scan, a partial tree is emitted that keeps every top-level slot: completed
-/// entries use their full subtree, pending entries use the directory's own
-/// allocated size so the first screen is honest and never collapses to one
-/// tile.
+/// Top-level entries are scanned concurrently via a task group. Every file
+/// contributes its bytes to its top-level slot as soon as it is read, so the
+/// live treemap shows large folders growing in real time instead of waiting
+/// for an entire subtree to finish.
 enum DiskScanner {
     static let fileNodeThreshold: Int64 = 64 * 1024
 
@@ -43,9 +42,8 @@ enum DiskScanner {
         )) ?? []
         let validEntries = entries.filter { !policy.contains($0) }
 
-        // Initial honest tree: each top-level entry with its own allocated
-        // size. Directories show the size stored in the directory entry
-        // itself (not a fake 1 byte), then grow as their subtree is scanned.
+        // Initial tree: every top-level slot with its own allocated size so
+        // the first screen is honest and no tile is a fake placeholder.
         var slots: [(Int, DiskNode?)] = []
         slots.reserveCapacity(validEntries.count)
         for (index, entry) in validEntries.enumerated() {
@@ -56,7 +54,6 @@ enum DiskScanner {
             onPartial(buildRoot(url: rootURL, name: rootName, from: slots))
         }
 
-        // Result for each index once its full subtree is done.
         var completed: [Int: DiskNode] = [:]
 
         let results = await withTaskCancellationHandler {
@@ -67,7 +64,7 @@ enum DiskScanner {
                             url: entry,
                             policy: policy,
                             shared: shared,
-                            isRoot: false
+                            slot: index
                         )
                         return (index, node)
                     }
@@ -85,12 +82,27 @@ enum DiskScanner {
                     if let onPartial, !Task.isCancelled {
                         let now = Date()
                         let isLast = finished == validEntries.count
-                        if isLast || now.timeIntervalSince(lastPartial) >= 0.16 {
+                        if isLast || now.timeIntervalSince(lastPartial) >= 0.12 {
                             lastPartial = now
-                            // Replace only finished slots; keep shallow nodes
-                            // for the rest so no tile ever disappears.
+                            let running = shared.runningSizes()
                             let merged = slots.map { index, shallow -> (Int, DiskNode?) in
-                                (index, completed[index] ?? shallow)
+                                if let done = completed[index] { return (index, done) }
+                                guard let shallow else { return (index, nil) }
+                                // Pending slot: use the live bytes reported by
+                                // its worker for each file it has scanned.
+                                if let size = running[index], size > shallow.size {
+                                    let grown = DiskNode(
+                                        url: shallow.url,
+                                        name: shallow.name,
+                                        isDirectory: shallow.isDirectory,
+                                        size: size,
+                                        fileCount: shallow.fileCount,
+                                        children: [],
+                                        hiddenBytes: shallow.hiddenBytes
+                                    )
+                                    return (index, grown)
+                                }
+                                return (index, shallow)
                             }
                             onPartial(buildRoot(url: rootURL, name: rootName, from: merged))
                         }
@@ -113,8 +125,6 @@ enum DiskScanner {
         guard let values = try? url.resourceValues(forKeys: entryKeys),
               values.isSymbolicLink != true else { return nil }
         let isDir = values.isDirectory == true
-        // totalFileAllocatedSize on a directory is the directory entry's own
-        // allocated size (usually a few KB), an honest lower bound.
         let detail = try? url.resourceValues(forKeys: sizeKeys)
         let size = Int64(detail?.totalFileAllocatedSize ?? 0)
         return DiskNode(
@@ -166,8 +176,8 @@ enum DiskScanner {
         )
     }
 
-    /// Shared, lock-protected counters and progress reporting for the
-    /// concurrent workers.
+    /// Shared, lock-protected counters, progress reporting, and per-slot
+    /// running byte totals for live tree updates.
     private final class SharedState: @unchecked Sendable {
         private let lock = NSLock()
         private let progress: (ScanProgress) -> Void
@@ -176,6 +186,7 @@ enum DiskScanner {
         private var lastEmittedFiles = 0
         private var lastEmit = Date()
         private var cancelledFlag = false
+        private var running: [Int: Int64] = [:]
 
         init(progress: @escaping (ScanProgress) -> Void) {
             self.progress = progress
@@ -193,10 +204,11 @@ enum DiskScanner {
             lock.unlock()
         }
 
-        func add(files: Int, bytes: Int64) {
+        func add(files: Int, bytes: Int64, slot: Int) {
             lock.lock()
             self.files += files
             self.bytes += bytes
+            self.running[slot, default: 0] += bytes
             let now = Date()
             let shouldEmit = self.files - lastEmittedFiles >= 200
                 || now.timeIntervalSince(lastEmit) >= 0.12
@@ -210,17 +222,22 @@ enum DiskScanner {
                 lock.unlock()
             }
         }
+
+        func runningSizes() -> [Int: Int64] {
+            lock.lock()
+            defer { lock.unlock() }
+            return running
+        }
     }
 
     private static func scanNode(
         url: URL,
         policy: ScanPolicy,
         shared: SharedState,
-        isRoot: Bool
+        slot: Int
     ) -> DiskNode? {
         if shared.isCancelled { return nil }
-        // Filter before touching the path with any resourceValues call.
-        if !isRoot && policy.contains(url) { return nil }
+        if policy.contains(url) { return nil }
 
         guard let values = try? url.resourceValues(forKeys: entryKeys) else { return nil }
         if values.isSymbolicLink == true { return nil }
@@ -245,7 +262,7 @@ enum DiskScanner {
                     url: entry,
                     policy: policy,
                     shared: shared,
-                    isRoot: false
+                    slot: slot
                 ) else { continue }
                 totalSize += child.size
                 totalFiles += child.fileCount
@@ -277,7 +294,7 @@ enum DiskScanner {
         } else {
             let sizeValues = try? url.resourceValues(forKeys: sizeKeys)
             let size = Int64(sizeValues?.totalFileAllocatedSize ?? 0)
-            shared.add(files: 1, bytes: size)
+            shared.add(files: 1, bytes: size, slot: slot)
             return DiskNode(
                 url: url,
                 name: name,
