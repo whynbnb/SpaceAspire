@@ -128,10 +128,17 @@ struct PaneDivider: View {
     @State private var startWidth: CGFloat?
 
     var body: some View {
-        Rectangle()
-            .fill(Color(nsColor: .separatorColor).opacity(0.25))
-            .frame(width: 1)
-            .overlay {
+        GeometryReader { proxy in
+            ZStack(alignment: .top) {
+                // The divider lives in the detail column, which starts above
+                // the native toolbar. Skip the toolbar strip so the line never
+                // cuts the header in two.
+                Rectangle()
+                    .fill(Color(nsColor: .separatorColor).opacity(0.25))
+                    .frame(width: 1)
+                    .padding(.top, proxy.safeAreaInsets.top)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+
                 Color.clear
                     .frame(width: 9)
                     .contentShape(Rectangle())
@@ -158,6 +165,9 @@ struct PaneDivider: View {
                             }
                     )
             }
+            .frame(width: 1)
+        }
+        .frame(width: 1)
     }
 }
 
