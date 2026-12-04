@@ -38,7 +38,7 @@ struct ContentView: View {
                 explorer: explorer,
                 onScan: { url in
                     detailPath = nil
-                    explorer.scan(url: url)
+                    explorer.scan(url: url, useCache: false)
                 },
                 onSelectPath: { path in
                     select(path: path)
@@ -87,7 +87,7 @@ struct ContentView: View {
                             },
                             onScanHere: { node in
                                 detailPath = nil
-                                explorer.scan(url: node.url)
+                                explorer.scan(url: node.url, useCache: false)
                             },
                             onPreview: { node in
                                 if !useSystemPreview, node.url.pathExtension.lowercased() == "app" {
@@ -119,7 +119,7 @@ struct ContentView: View {
                             notes: notes,
                             onScanHere: { url in
                                 detailPath = nil
-                                explorer.scan(url: url)
+                                explorer.scan(url: url, useCache: false)
                             }
                         )
                         .id(effectivePath ?? "empty")
@@ -137,10 +137,7 @@ struct ContentView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .toolbar {
-            // One unified primary-action group, like Custocub: mixing a
-            // .navigation group with .primaryAction splits the native toolbar
-            // into two titled halves with a separator down the middle.
-            ToolbarItemGroup(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .navigation) {
                 Button {
                     explorer.goUp()
                     detailPath = explorer.current?.url.path
@@ -153,13 +150,15 @@ struct ContentView: View {
 
                 Button {
                     detailPath = nil
-                    explorer.scan()
+                    explorer.scan(useCache: false)
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
                 .keyboardShortcut("r", modifiers: .command)
                 .help("重新扫描 (⌘R)")
+            }
 
+            ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.18)) {
                         inspectorVisible.toggle()
@@ -190,9 +189,9 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .spaceVacRescanRequested)) { note in
             if note.userInfo?["includeSensitive"] as? Bool == true {
-                explorer.scan(policy: ScanPolicy.current.includingSensitive())
+                explorer.scan(policy: ScanPolicy.current.includingSensitive(), useCache: false)
             } else {
-                explorer.scan()
+                explorer.scan(useCache: false)
             }
         }
         .alert(
@@ -251,7 +250,7 @@ struct ContentView: View {
 
         if forScan {
             detailPath = nil
-            explorer.scan(url: url)
+            explorer.scan(url: url, useCache: false)
         } else {
             select(path: url.path)
         }

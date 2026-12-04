@@ -43,7 +43,7 @@ final class ExplorerModel: ObservableObject {
         return [root] + stack
     }
 
-    func scan(url: URL? = nil, policy: ScanPolicy? = nil) {
+    func scan(url: URL? = nil, policy: ScanPolicy? = nil, useCache: Bool = true) {
         if let url {
             scanRoot = url.standardizedFileURL
             UserDefaults.standard.set(scanRoot.path, forKey: Self.lastRootKey)
@@ -70,7 +70,7 @@ final class ExplorerModel: ObservableObject {
         // Decode the last completed scan off the main thread and put it on
         // screen before any partial result arrives. The live scan continues
         // in parallel and takes over when it finishes.
-        isLoadingCache = ScanCache.isEnabled
+        isLoadingCache = useCache && ScanCache.isEnabled
         if isLoadingCache {
             Task.detached(priority: .utility) { [weak self] in
                 let cached = ScanCache.load(root: target, policy: effectivePolicy)
