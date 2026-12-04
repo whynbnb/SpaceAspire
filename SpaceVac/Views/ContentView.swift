@@ -6,6 +6,7 @@ struct ContentView: View {
     @StateObject private var explorer = ExplorerModel()
     @StateObject private var notes = NoteStore()
     @State private var detailPath: String?
+    @State private var quickLook = QuickLookPreviewer()
 
     @AppStorage("inspectorVisible") private var inspectorVisible = true
 
@@ -85,6 +86,9 @@ struct ContentView: View {
                             onScanHere: { node in
                                 detailPath = nil
                                 explorer.scan(url: node.url)
+                            },
+                            onPreview: { node in
+                                quickLook.preview(node.url)
                             }
                         )
 

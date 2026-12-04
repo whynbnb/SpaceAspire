@@ -132,6 +132,7 @@ struct TreemapView: View {
     let onOpenInFinder: (DiskNode) -> Void
     let onCopyPath: (DiskNode) -> Void
     let onScanHere: (DiskNode) -> Void
+    let onPreview: (DiskNode) -> Void
 
     @State private var hoveredID: String?
     @State private var hoverPoint: CGPoint = .zero
@@ -311,6 +312,12 @@ struct TreemapView: View {
         }
 
         Divider()
+
+        Button {
+            onPreview(node)
+        } label: {
+            Label("快速预览（空格）", systemImage: "eye")
+        }
 
         Button {
             onOpenInFinder(node)
