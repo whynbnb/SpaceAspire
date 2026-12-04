@@ -147,8 +147,8 @@ struct TreemapView: View {
             ZStack {
                 Color(nsColor: .underPageBackgroundColor)
 
-                Canvas { context, _ in
-                    draw(tiles: tiles, in: context)
+                ForEach(tiles) { tile in
+                    tileView(tile)
                 }
 
                 if tiles.isEmpty {
@@ -226,62 +226,50 @@ struct TreemapView: View {
         .padding(24)
     }
 
-    private func draw(tiles: [TreemapTile], in context: GraphicsContext) {
-        for (index, tile) in tiles.enumerated() {
-            let rect = tile.rect.insetBy(dx: 0.75, dy: 0.75)
-            guard rect.width > 0.5, rect.height > 0.5 else { continue }
+    private func tileView(_ tile: TreemapTile) -> some View {
+        let rect = tile.rect.insetBy(dx: 0.75, dy: 0.75)
+        let radius = min(4, min(rect.width, rect.height) * 0.16)
+        let base = color(for: tile.node)
+        let isHovered = tile.id == hoveredID
+        let isSelected = tile.id == selectedID
 
-            let radius = min(4, min(rect.width, rect.height) * 0.16)
-            let path = Path(roundedRect: rect, cornerRadius: radius)
-            let base = color(for: tile.node, index: index)
-
-            context.fill(path, with: .color(base))
-
-            let isHovered = tile.id == hoveredID
-            let isSelected = tile.id == selectedID
+        return ZStack {
+            RoundedRectangle(cornerRadius: radius)
+                .fill(base)
 
             if isHovered {
-                context.fill(path, with: .color(.white.opacity(0.13)))
+                RoundedRectangle(cornerRadius: radius)
+                    .fill(Color.white.opacity(0.13))
             }
 
-            if isSelected {
-                context.stroke(path, with: .color(.white), lineWidth: 2)
-            } else if isHovered {
-                context.stroke(path, with: .color(.white.opacity(0.85)), lineWidth: 1.5)
-            } else {
-                context.stroke(path, with: .color(.black.opacity(0.22)), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: radius)
+                .stroke(
+                    isSelected ? Color.white
+                        : (isHovered ? Color.white.opacity(0.85) : Color.black.opacity(0.22)),
+                    lineWidth: isSelected ? 2 : (isHovered ? 1.5 : 0.5)
+                )
+
+            if rect.width > 62, rect.height > 25 {
+                let fontSize: CGFloat = rect.height > 54 ? 12 : 10
+                let hasSubtitle = rect.height > 44
+                VStack(spacing: 2) {
+                    Text(truncated(tile.node.displayName, width: rect.width - 12, fontSize: fontSize))
+                        .font(.system(size: fontSize, weight: .semibold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    if hasSubtitle {
+                        Text(tile.node.sizeString)
+                            .font(.system(size: 9, weight: .regular))
+                            .foregroundColor(.white.opacity(0.85))
+                            .lineLimit(1)
+                    }
+                }
+                .frame(width: rect.width, height: rect.height)
             }
-
-            drawLabel(for: tile.node, in: rect, context: context)
         }
-    }
-
-    private func drawLabel(for node: DiskNode, in rect: CGRect, context: GraphicsContext) {
-        guard rect.width > 62, rect.height > 25 else { return }
-
-        let fontSize: CGFloat = rect.height > 54 ? 12 : 10
-        let hasSubtitle = rect.height > 44
-        let label = truncated(node.displayName, width: rect.width - 12, fontSize: fontSize)
-
-        let title = Text(label)
-            .font(.system(size: fontSize, weight: .semibold))
-            .foregroundColor(.white)
-        context.draw(
-            title,
-            at: CGPoint(x: rect.midX, y: rect.midY - (hasSubtitle ? 7 : 0)),
-            anchor: .center
-        )
-
-        if hasSubtitle {
-            let subtitle = Text(node.sizeString)
-                .font(.system(size: 9, weight: .regular))
-                .foregroundColor(.white.opacity(0.85))
-            context.draw(
-                subtitle,
-                at: CGPoint(x: rect.midX, y: rect.midY + 9),
-                anchor: .center
-            )
-        }
+        .frame(width: max(0, rect.width), height: max(0, rect.height))
+        .position(x: rect.midX, y: rect.midY)
+        .animation(.easeInOut(duration: 0.12), value: tile.rect)
     }
 
     private func truncated(_ text: String, width: CGFloat, fontSize: CGFloat) -> String {
@@ -290,9 +278,18 @@ struct TreemapView: View {
         return String(text.prefix(maxCharacters - 1)) + "…"
     }
 
-    private func color(for node: DiskNode, index: Int) -> Color {
+    /// Stable color derived from the node path so tiles keep their color
+    /// while live updates reorder and resize them. Uses the same golden-ratio
+    /// palette as the original index-based scheme.
+    private func color(for node: DiskNode) -> Color {
         let goldenRatio = 0.6180339887498949
-        let hue = (0.53 + Double(index) * goldenRatio).truncatingRemainder(dividingBy: 1)
+        var hash: UInt64 = 14695981039346656037
+        for byte in node.id.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 1099511628211
+        }
+        let slot = Double(hash % 256)
+        let hue = (0.53 + slot * goldenRatio).truncatingRemainder(dividingBy: 1)
         let saturation = node.isDirectory ? 0.52 : 0.34
         let brightness = node.isDirectory ? 0.74 : 0.60
         return Color(hue: hue, saturation: saturation, brightness: brightness)

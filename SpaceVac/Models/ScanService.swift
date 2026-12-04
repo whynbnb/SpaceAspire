@@ -49,6 +49,37 @@ enum DiskScanner {
         )) ?? []
         let validEntries = entries.filter { !policy.contains($0) }
 
+        // Emit an immediate skeleton so the first screen appears without
+        // waiting for any subtree to finish. Direct children are cheap to
+        // inspect; directories get a tiny placeholder until their real size
+        // arrives from the concurrent scan.
+        if let onPartial, !Task.isCancelled {
+            var skeleton: [(Int, DiskNode?)] = []
+            skeleton.reserveCapacity(validEntries.count)
+            for (index, entry) in validEntries.enumerated() {
+                guard let values = try? entry.resourceValues(forKeys: entryKeys),
+                      values.isSymbolicLink != true else { continue }
+                let isDir = values.isDirectory == true
+                let size: Int64
+                if isDir {
+                    size = 1
+                } else {
+                    let detail = try? entry.resourceValues(forKeys: sizeKeys)
+                    size = Int64(detail?.totalFileAllocatedSize ?? 1)
+                }
+                let node = DiskNode(
+                    url: entry,
+                    name: displayName(for: entry),
+                    isDirectory: isDir,
+                    size: max(1, size),
+                    fileCount: isDir ? 0 : 1,
+                    children: []
+                )
+                skeleton.append((index, node))
+            }
+            onPartial(buildRoot(url: rootURL, name: rootName, from: skeleton))
+        }
+
         let results = await withTaskCancellationHandler {
             await withTaskGroup(of: (Int, DiskNode?).self) { group in
                 for (index, entry) in validEntries.enumerated() {
@@ -74,7 +105,7 @@ enum DiskScanner {
                         // Throttle partial tree updates to keep UI responsive.
                         let now = Date()
                         let isLast = collected.count == validEntries.count
-                        if isLast || now.timeIntervalSince(lastPartial) >= 0.12 {
+                        if isLast || now.timeIntervalSince(lastPartial) >= 0.18 {
                             lastPartial = now
                             onPartial(buildRoot(
                                 url: rootURL,
