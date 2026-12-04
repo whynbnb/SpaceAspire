@@ -137,7 +137,10 @@ struct ContentView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
+            // Custocub keeps every control in a single primary-action group;
+            // mixing .navigation with .primaryAction makes the native unified
+            // toolbar draw a vertical separator between the two halves.
+            ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     explorer.goUp()
                     detailPath = explorer.current?.url.path
@@ -156,9 +159,7 @@ struct ContentView: View {
                 }
                 .keyboardShortcut("r", modifiers: .command)
                 .help("重新扫描 (⌘R)")
-            }
 
-            ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.18)) {
                         inspectorVisible.toggle()
