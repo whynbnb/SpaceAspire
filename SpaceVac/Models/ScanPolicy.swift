@@ -19,9 +19,13 @@ struct ScanPolicy: Sendable {
 
     /// Checks a path against the exclusions, including the common macOS
     /// `/tmp` → `/private/tmp` and `/var` → `/private/var` symlink forms.
+    /// Also excludes any descendant of an excluded directory, and matches
+    /// Apple media service identifiers by prefix so extensions such as
+    /// `com.apple.Music.MusicCacheExtension` are covered automatically.
     func contains(_ url: URL) -> Bool {
         let path = url.path
-        if excludedPaths.contains(path) { return true }
+        if Self.isDescendantOfAny(path, in: excludedPaths) { return true }
+        if Self.isAppleMediaPath(path) { return true }
 
         let aliases: [(String, String)] = [
             ("/private/tmp/", "/tmp/"),
@@ -32,8 +36,47 @@ struct ScanPolicy: Sendable {
         for (prefix, replacement) in aliases {
             if path.hasPrefix(prefix) {
                 let alternate = replacement + String(path.dropFirst(prefix.count))
-                if excludedPaths.contains(alternate) { return true }
+                if Self.isDescendantOfAny(alternate, in: excludedPaths) { return true }
+                if Self.isAppleMediaPath(alternate) { return true }
             }
+        }
+        return false
+    }
+
+    /// Apple media service paths that trigger Music/Photos TCC prompts when
+    /// merely listed. Matched by component prefixes so extension suffixes
+    /// such as `.MusicCacheExtension` are covered.
+    private static func isAppleMediaPath(_ path: String) -> Bool {
+        let markers = [
+            "com.apple.Music",
+            "com.apple.iTunes",
+            "com.apple.Photos",
+            "com.apple.photolibraryd",
+            "com.apple.MediaPlayback",
+            "com.apple.AMPLibraryAgent",
+            "com.apple.PhotoLibrary",
+            "com.apple.musiclibrary",
+            "com.apple.iCloudLibrary"
+        ]
+        for marker in markers where path.localizedCaseInsensitiveContains(marker) {
+            return true
+        }
+        // Media library folders under Library that map to Music/Photos TCC.
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let sensitiveFolders = [
+            "\(home)/Library/Application Support/Music",
+            "\(home)/Library/Application Support/Photos",
+            "\(home)/Library/Music",
+            "\(home)/Music"
+        ]
+        for folder in sensitiveFolders where path.hasPrefix(folder) { return true }
+        return false
+    }
+
+    private static func isDescendantOfAny(_ path: String, in excluded: Set<String>) -> Bool {
+        if excluded.contains(path) { return true }
+        for root in excluded {
+            if path.hasPrefix(root + "/") { return true }
         }
         return false
     }
