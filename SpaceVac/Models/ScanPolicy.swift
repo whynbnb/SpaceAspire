@@ -80,10 +80,15 @@ struct ScanPolicy: Sendable {
             "Library/Mobile Documents",
             // Apple Music / iTunes media libraries.
             "Music",
+            "Music/iTunes",
+            "Library/Music",
             "Library/Containers/com.apple.Music",
             "Library/Containers/com.apple.iTunes",
             "Library/Group Containers/com.apple.iTunes",
+            "Library/Group Containers/com.apple.Music",
             "Library/Application Support/com.apple.musiclibrary",
+            "Library/Application Support/com.apple.Music",
+            "Library/Application Support/com.apple.iTunes",
             // Photos library and its helpers.
             "Pictures",
             "Library/Containers/com.apple.Photos",

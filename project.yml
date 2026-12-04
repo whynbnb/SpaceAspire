@@ -54,5 +54,7 @@ targets:
         NSDownloadsFolderUsageDescription: SpaceVac 需要读取下载文件来计算磁盘占用。
         NSRemovableVolumesUsageDescription: SpaceVac 需要读取外置磁盘来计算占用。
         NSAppleEventsUsageDescription: SpaceVac 使用 Finder 定位文件。
+        NSAppleMusicUsageDescription: SpaceVac 仅读取文件元数据用于磁盘占用统计，不会访问或修改音乐资料库内容。
+        NSPhotoLibraryUsageDescription: SpaceVac 仅读取文件元数据用于磁盘占用统计，不会访问或修改照片图库内容。
     scheme:
       gatherCoverageData: false

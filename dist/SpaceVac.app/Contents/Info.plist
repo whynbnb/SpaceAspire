@@ -54,6 +54,8 @@
 	<string>AccentColor</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>SpaceVac 使用 Finder 定位文件。</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>SpaceVac 仅读取文件元数据用于磁盘占用统计，不会访问或修改音乐资料库内容。</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>SpaceVac 需要读取桌面文件来计算磁盘占用。</string>
 	<key>NSDocumentsFolderUsageDescription</key>
@@ -64,6 +66,8 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 YG</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SpaceVac 仅读取文件元数据用于磁盘占用统计，不会访问或修改照片图库内容。</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSRemovableVolumesUsageDescription</key>
