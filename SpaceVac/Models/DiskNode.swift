@@ -1,6 +1,6 @@
 import Foundation
 
-struct DiskNode: Identifiable, Hashable, Sendable {
+struct DiskNode: Identifiable, Hashable, Sendable, Codable {
     let id: String
     let url: URL
     /// Real filesystem name (last path component).
@@ -28,6 +28,29 @@ struct DiskNode: Identifiable, Hashable, Sendable {
         self.url = url
         self.name = name
         self.displayName = Self.finderName(for: url, fallback: name)
+        self.isDirectory = isDirectory
+        self.size = size
+        self.fileCount = fileCount
+        self.children = children
+        self.hiddenBytes = hiddenBytes
+    }
+
+    /// Cache decoder path: the localized display name is already known, so
+    /// avoid asking FileManager for every restored node.
+    init(
+        url: URL,
+        name: String,
+        displayName: String,
+        isDirectory: Bool,
+        size: Int64,
+        fileCount: Int,
+        children: [DiskNode] = [],
+        hiddenBytes: Int64 = 0
+    ) {
+        self.id = url.path
+        self.url = url
+        self.name = name
+        self.displayName = displayName
         self.isDirectory = isDirectory
         self.size = size
         self.fileCount = fileCount

@@ -1,0 +1,274 @@
+import CryptoKit
+import Foundation
+
+/// Persistent treemap snapshot cache. A completed scan is written once, then
+/// loaded immediately on the next launch (or when switching scan roots) so the
+/// user sees the previous result at once while a fresh scan runs in the
+/// background and replaces the cache when it finishes.
+///
+/// The snapshot uses a compact binary layout instead of JSON: child nodes store
+/// only their file name and are re-attached to the cached root path on decode.
+/// A full /Applications tree that needed ~39 MB as JSON fits in a few MB, and
+/// decoding is a linear byte walk with no string-key parsing.
+enum ScanCache {
+    static let enabledKey = "cacheEnabled"
+    static let lifetimeKey = "cacheLifetime"
+
+    private static let magic: [UInt8] = [0x53, 0x56, 0x43, 0x54] // SVCT
+    private static let formatVersion: UInt8 = 2
+
+    struct CachedScan {
+        let node: DiskNode
+        let createdAt: Date
+        let expired: Bool
+    }
+
+    static var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
+    }
+
+    /// 0 means the cache never expires.
+    static var lifetime: TimeInterval {
+        let value = UserDefaults.standard.double(forKey: lifetimeKey)
+        return value > 0 ? value : 0
+    }
+
+    static func load(root: URL, policy: ScanPolicy) -> CachedScan? {
+        guard isEnabled else { return nil }
+        let path = PathUtils.canonical(root.standardizedFileURL.path)
+        guard let data = try? Data(contentsOf: fileURL(path: path, policy: policy)) else { return nil }
+
+        var reader = ByteReader(bytes: Array(data))
+        guard reader.u8() == magic[0],
+              reader.u8() == magic[1],
+              reader.u8() == magic[2],
+              reader.u8() == magic[3],
+              reader.u8() == formatVersion,
+              let timeBits = reader.u64(),
+              let storedRoot = reader.string(),
+              let storedPolicy = reader.string(),
+              storedRoot == path,
+              storedPolicy == policyKey(for: policy),
+              let node = decodeNode(&reader, url: root.standardizedFileURL, isRoot: true) else { return nil }
+
+        let createdAt = Date(timeIntervalSinceReferenceDate: Double(bitPattern: timeBits))
+        let expired = lifetime > 0 && Date().timeIntervalSince(createdAt) > lifetime
+        return CachedScan(node: node, createdAt: createdAt, expired: expired)
+    }
+
+    static func save(node: DiskNode, root: URL, policy: ScanPolicy) {
+        guard isEnabled else { return }
+        let path = PathUtils.canonical(root.standardizedFileURL.path)
+
+        var writer = ByteWriter()
+        writer.bytes.reserveCapacity(2_000_000)
+        writer.bytes.append(contentsOf: magic)
+        writer.u8(formatVersion)
+        writer.u64(Date().timeIntervalSinceReferenceDate.bitPattern)
+        writer.string(path)
+        writer.string(policyKey(for: policy))
+        encode(node, into: &writer)
+
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try Data(writer.bytes).write(to: fileURL(path: path, policy: policy), options: .atomic)
+        } catch {
+            // A cache is best-effort; a failed write never affects scanning.
+        }
+    }
+
+    @discardableResult
+    static func clear() -> Int64 {
+        let fm = FileManager.default
+        guard let files = try? fm.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.fileSizeKey],
+            options: [.skipsSubdirectoryDescendants]
+        ) else { return 0 }
+
+        var freed: Int64 = 0
+        for file in files {
+            if let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+                freed += Int64(size)
+            }
+            try? fm.removeItem(at: file)
+        }
+        return freed
+    }
+
+    static var sizeInBytes: Int64 {
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.fileSizeKey],
+            options: [.skipsSubdirectoryDescendants]
+        ) else { return 0 }
+
+        var total: Int64 = 0
+        for file in files {
+            if let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+                total += Int64(size)
+            }
+        }
+        return total
+    }
+
+    // MARK: - Node encoding
+
+    /// flags: bit0 = isDirectory, bit1 = has localized display name.
+    /// Every following integer is a varint. Children only carry their own
+    /// name; the full path is rebuilt from the cached root during decode.
+    private static func encode(_ node: DiskNode, into writer: inout ByteWriter) {
+        var flags: UInt8 = node.isDirectory ? 1 : 0
+        let hasDisplayName = node.displayName != node.name
+        if hasDisplayName { flags |= 2 }
+        writer.u8(flags)
+        writer.string(node.name)
+        if hasDisplayName { writer.string(node.displayName) }
+        writer.varint(UInt64(bitPattern: node.size))
+        writer.varint(UInt64(node.fileCount))
+        writer.varint(UInt64(bitPattern: node.hiddenBytes))
+        writer.varint(UInt64(node.children.count))
+        for child in node.children {
+            encode(child, into: &writer)
+        }
+    }
+
+    private static func decodeNode(
+        _ reader: inout ByteReader,
+        url: URL,
+        isRoot: Bool
+    ) -> DiskNode? {
+        guard let flags = reader.u8(),
+              let name = reader.string() else { return nil }
+
+        let displayName: String?
+        if flags & 2 != 0 {
+            guard let stored = reader.string() else { return nil }
+            displayName = stored
+        } else {
+            displayName = nil
+        }
+
+        guard let sizeBits = reader.varint(),
+              let fileCount = reader.varint(),
+              let hiddenBits = reader.varint(),
+              let childCount = reader.varint() else { return nil }
+
+        let nodeURL = isRoot ? url : url.appendingPathComponent(name)
+        var children: [DiskNode] = []
+        children.reserveCapacity(Int(min(childCount, 16_384)))
+        for _ in 0..<childCount {
+            guard let child = decodeNode(&reader, url: nodeURL, isRoot: false) else { return nil }
+            children.append(child)
+        }
+
+        return DiskNode(
+            url: nodeURL,
+            name: name,
+            displayName: displayName ?? name,
+            isDirectory: flags & 1 != 0,
+            size: Int64(bitPattern: sizeBits),
+            fileCount: Int(fileCount),
+            children: children,
+            hiddenBytes: Int64(bitPattern: hiddenBits)
+        )
+    }
+
+    // MARK: - Storage
+
+    private static var directory: URL {
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory() + "/Library/Caches")
+        return base.appendingPathComponent("me.whynbnb.SpaceVac/treemap", isDirectory: true)
+    }
+
+    private static func fileURL(path: String, policy: ScanPolicy) -> URL {
+        directory.appendingPathComponent(cacheKey(path: path, policy: policy) + ".svc")
+    }
+
+    private static func cacheKey(path: String, policy: ScanPolicy) -> String {
+        let rules = policy.excludedPaths.sorted().joined(separator: "\n")
+        return String(fingerprint(path).prefix(24)) + "-" + String(fingerprint(rules).prefix(16))
+    }
+
+    private static func policyKey(for policy: ScanPolicy) -> String {
+        fingerprint(policy.excludedPaths.sorted().joined(separator: "\n"))
+    }
+
+    private static func fingerprint(_ value: String) -> String {
+        let digest = SHA256.hash(data: Data(value.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+// MARK: - Byte helpers
+
+private struct ByteWriter {
+    var bytes: [UInt8] = []
+
+    mutating func u8(_ value: UInt8) {
+        bytes.append(value)
+    }
+
+    mutating func u64(_ value: UInt64) {
+        var v = value
+        for _ in 0..<8 {
+            bytes.append(UInt8(v & 0xFF))
+            v >>= 8
+        }
+    }
+
+    mutating func varint(_ value: UInt64) {
+        var v = value
+        while v >= 0x80 {
+            bytes.append(UInt8(v & 0x7F) | 0x80)
+            v >>= 7
+        }
+        bytes.append(UInt8(v))
+    }
+
+    mutating func string(_ value: String) {
+        let utf8 = Array(value.utf8)
+        varint(UInt64(utf8.count))
+        bytes.append(contentsOf: utf8)
+    }
+}
+
+private struct ByteReader {
+    let bytes: [UInt8]
+    var offset = 0
+
+    mutating func u8() -> UInt8? {
+        guard offset < bytes.count else { return nil }
+        defer { offset += 1 }
+        return bytes[offset]
+    }
+
+    mutating func u64() -> UInt64? {
+        var result: UInt64 = 0
+        for shift in stride(from: 0, to: 64, by: 8) {
+            guard let byte = u8() else { return nil }
+            result |= UInt64(byte) << UInt64(shift)
+        }
+        return result
+    }
+
+    mutating func varint() -> UInt64? {
+        var result: UInt64 = 0
+        var shift: UInt64 = 0
+        while shift < 70 {
+            guard let byte = u8() else { return nil }
+            result |= UInt64(byte & 0x7F) << shift
+            if byte & 0x80 == 0 { return result }
+            shift += 7
+        }
+        return nil
+    }
+
+    mutating func string() -> String? {
+        guard let count = varint(), count <= UInt64(bytes.count - offset) else { return nil }
+        let start = offset
+        offset += Int(count)
+        return String(decoding: bytes[start..<offset], as: UTF8.self)
+    }
+}

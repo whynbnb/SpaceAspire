@@ -11,10 +11,16 @@ final class ExplorerModel: ObservableObject {
     @Published private(set) var scannedFiles = 0
     @Published private(set) var scannedBytes: Int64 = 0
     @Published private(set) var lastScanDuration: TimeInterval = 0
+    /// True while the tree on screen came from the disk cache. A fresh scan
+    /// keeps running behind it and replaces the tree when it completes.
+    @Published private(set) var isShowingCachedData = false
+    @Published private(set) var cacheCreatedAt: Date?
+    @Published private(set) var isCacheExpired = false
     @Published var errorMessage: String?
 
     private var scanTask: Task<Void, Never>?
     private var scanID = UUID()
+    private var isLoadingCache = false
 
     private static let lastRootKey = "lastScanRootPath"
 
@@ -47,6 +53,7 @@ final class ExplorerModel: ObservableObject {
         let id = UUID()
         scanID = id
         let target = scanRoot
+        let effectivePolicy = policy ?? ScanPolicy.current
 
         isScanning = true
         root = nil
@@ -55,7 +62,30 @@ final class ExplorerModel: ObservableObject {
         scannedFiles = 0
         scannedBytes = 0
         lastScanDuration = 0
+        isShowingCachedData = false
+        cacheCreatedAt = nil
+        isCacheExpired = false
         errorMessage = nil
+
+        // Decode the last completed scan off the main thread and put it on
+        // screen before any partial result arrives. The live scan continues
+        // in parallel and takes over when it finishes.
+        isLoadingCache = ScanCache.isEnabled
+        if isLoadingCache {
+            Task.detached(priority: .utility) { [weak self] in
+                let cached = ScanCache.load(root: target, policy: effectivePolicy)
+                await MainActor.run {
+                    guard let self, self.scanID == id else { return }
+                    self.isLoadingCache = false
+                    guard let cached, self.isScanning, self.root == nil else { return }
+                    self.root = cached.node
+                    self.selectedNode = cached.node
+                    self.isShowingCachedData = true
+                    self.cacheCreatedAt = cached.createdAt
+                    self.isCacheExpired = cached.expired
+                }
+            }
+        }
 
         let startedAt = Date()
         let live = UserDefaults.standard.object(forKey: "liveTreemap") as? Bool ?? true
@@ -73,6 +103,9 @@ final class ExplorerModel: ObservableObject {
             // user can drill into a folder or preview while scanning.
             Task { @MainActor [weak self] in
                 guard let self, self.scanID == id, self.isScanning else { return }
+                // Keep the cached tree stable while the refresh runs; a shallow
+                // partial tree would replace a full cached result with a flash.
+                guard !self.isLoadingCache, !self.isShowingCachedData else { return }
                 self.root = partial
                 if self.selectedNode == nil {
                     self.selectedNode = partial
@@ -81,7 +114,6 @@ final class ExplorerModel: ObservableObject {
         } : nil
 
         scanTask = Task { [weak self] in
-            let effectivePolicy = policy ?? ScanPolicy.current
             let node = await DiskScanner.scan(
                 root: target,
                 policy: effectivePolicy,
@@ -90,10 +122,14 @@ final class ExplorerModel: ObservableObject {
             )
 
             guard let self, self.scanID == id else { return }
+            self.isLoadingCache = false
             self.isScanning = false
             if let node {
                 self.root = node
-                if live, !self.stack.isEmpty, let deepest = self.stack.last {
+                self.isShowingCachedData = false
+                self.isCacheExpired = false
+                self.cacheCreatedAt = nil
+                if !self.stack.isEmpty, let deepest = self.stack.last {
                     // Re-resolve the user's drill-down path in the final tree
                     // so interaction during live updates is preserved.
                     if let hit = Self.find(path: PathUtils.canonical(deepest.url.path), in: node, trail: []) {
@@ -108,6 +144,11 @@ final class ExplorerModel: ObservableObject {
                     self.selectedNode = node
                 }
                 self.lastScanDuration = Date().timeIntervalSince(startedAt)
+
+                // A complete scan is the only source that refreshes the cache.
+                Task.detached(priority: .utility) {
+                    ScanCache.save(node: node, root: target, policy: effectivePolicy)
+                }
             } else if !Task.isCancelled {
                 self.errorMessage = "无法读取 \(target.path)。请检查目录权限后重试。"
             }
@@ -119,6 +160,10 @@ final class ExplorerModel: ObservableObject {
         scanTask = nil
         scanID = UUID()
         isScanning = false
+        isLoadingCache = false
+        // If a cached tree is on screen, leave it in place so the user can
+        // keep browsing instead of dropping back to an empty view.
+        guard !isShowingCachedData else { return }
         root = nil
         stack = []
         selectedNode = nil

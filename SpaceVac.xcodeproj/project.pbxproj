@@ -14,6 +14,7 @@
 		2F0F8DEFA0B85A59330A2AD0 /* QuickLookPreviewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B348557701A18C24D219A226 /* QuickLookPreviewer.swift */; };
 		314B077644FA58D97CCB2712 /* ChromeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92DBD37362CC4923589B477 /* ChromeViews.swift */; };
 		3D530CB97B57B333EDE7C89E /* NoteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29F9ED99E9E6600E4BB38878 /* NoteStore.swift */; };
+		4C4E45D186F701463F682D24 /* ScanCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16E2A711DB747EB51B51910 /* ScanCache.swift */; };
 		66EB9B9B0BFA5581CA14470B /* MarkDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F57C72C454F4E0B8979AAA43 /* MarkDetailView.swift */; };
 		6CD9AE6C4C880B7B77DE8762 /* TreemapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D7498B96B3CDA004BD6CC31 /* TreemapView.swift */; };
 		7E072026846AF8A86D5A1408 /* ExplorerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2E40F2D1DFB85E664C59020 /* ExplorerModel.swift */; };
@@ -40,6 +41,7 @@
 		814C775BE69DB26BC476EB6D /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		87D611AE1EB50964A3445B6F /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		88A32175B818BAF59E9B87ED /* ScanService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanService.swift; sourceTree = "<group>"; };
+		A16E2A711DB747EB51B51910 /* ScanCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanCache.swift; sourceTree = "<group>"; };
 		A2E40F2D1DFB85E664C59020 /* ExplorerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExplorerModel.swift; sourceTree = "<group>"; };
 		B348557701A18C24D219A226 /* QuickLookPreviewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLookPreviewer.swift; sourceTree = "<group>"; };
 		C92DBD37362CC4923589B477 /* ChromeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeViews.swift; sourceTree = "<group>"; };
@@ -71,6 +73,7 @@
 				2D7BC7322427979F5BDD65C5 /* FolderMark.swift */,
 				29F9ED99E9E6600E4BB38878 /* NoteStore.swift */,
 				2C5B962620288092E6A189A1 /* QuickLocation.swift */,
+				A16E2A711DB747EB51B51910 /* ScanCache.swift */,
 				CD079DC365DB8847B617F5AB /* ScanPolicy.swift */,
 				88A32175B818BAF59E9B87ED /* ScanService.swift */,
 			);
@@ -210,6 +213,7 @@
 				9173DE69DBA11CE7DA1F79A0 /* PathUtils.swift in Sources */,
 				1E84281F972D365B9EF32FF0 /* QuickLocation.swift in Sources */,
 				2F0F8DEFA0B85A59330A2AD0 /* QuickLookPreviewer.swift in Sources */,
+				4C4E45D186F701463F682D24 /* ScanCache.swift in Sources */,
 				949CA9BD6AF0AE5605396F4C /* ScanPolicy.swift in Sources */,
 				851D321A31B2765C727F0DD3 /* ScanService.swift in Sources */,
 				F2F06E34A3B32323F121ED78 /* SettingsView.swift in Sources */,

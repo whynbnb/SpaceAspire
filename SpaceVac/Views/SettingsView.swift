@@ -7,8 +7,13 @@ struct SettingsView: View {
     @AppStorage("customExcludedPaths") private var customExclusions = ""
     @AppStorage("liveTreemap") private var liveTreemap = true
     @AppStorage("useSystemPreview") private var useSystemPreview = false
+    @AppStorage("cacheEnabled") private var cacheEnabled = true
+    @AppStorage("cacheLifetime") private var cacheLifetime = 86400.0
 
     @State private var newPath = ""
+    @State private var cacheSize: Int64 = 0
+    @State private var showClearCache = false
+    @State private var clearMessage = ""
 
     private var paths: [String] {
         customExclusions
@@ -29,6 +34,38 @@ struct SettingsView: View {
                 Text("默认关闭：应用包使用内置只读预览，避免 macOS 弹出“阻止修改 App”提示。开启后对所有项目使用系统预览。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            Section("缓存") {
+                Toggle("启动时先显示缓存结果", isOn: $cacheEnabled)
+                Text("每次完整扫描后保存快照。下次启动或切换目录时立即显示缓存，同时在后台重新扫描；完成后自动刷新缓存。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Picker("缓存有效期", selection: $cacheLifetime) {
+                    Text("永不过期").tag(0.0)
+                    Text("1 小时").tag(3600.0)
+                    Text("6 小时").tag(21600.0)
+                    Text("1 天").tag(86400.0)
+                    Text("7 天").tag(604800.0)
+                }
+                Text("过期的缓存仍会先显示，但会标注为已过期，并在后台扫描完成后刷新。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 8) {
+                    Text("当前缓存 \(cacheSize.fileSizeString)")
+                        .monospacedDigit()
+                    Spacer(minLength: 8)
+                    Button("清理缓存", role: .destructive) {
+                        showClearCache = true
+                    }
+                }
+                if !clearMessage.isEmpty {
+                    Text(clearMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section("扫描排除") {
@@ -95,6 +132,24 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .padding(16)
         .frame(minWidth: 520, minHeight: 360)
+        .onAppear { refreshCacheSize() }
+        .alert("清理缓存", isPresented: $showClearCache) {
+            Button("取消", role: .cancel) {}
+            Button("清理", role: .destructive) { clearCache() }
+        } message: {
+            Text("删除所有已缓存的扫描结果；下次扫描需要重新读取磁盘。")
+        }
+    }
+
+    private func clearCache() {
+        let freed = ScanCache.clear()
+        refreshCacheSize()
+        clearMessage = "已清理 \(freed.fileSizeString)"
+        NotificationCenter.default.post(name: .spaceVacRescanRequested, object: nil)
+    }
+
+    private func refreshCacheSize() {
+        cacheSize = ScanCache.sizeInBytes
     }
 
     private func add(_ path: String) {

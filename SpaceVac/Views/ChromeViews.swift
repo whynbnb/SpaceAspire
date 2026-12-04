@@ -71,11 +71,24 @@ struct StatusBarView: View {
                 Text("扫描中 · \(explorer.scannedFiles.formatted()) 个文件 · \(explorer.scannedBytes.scanProgressSizeString)")
                     .monospacedDigit()
                     .fixedSize()
+                if explorer.isShowingCachedData {
+                    Text(explorer.isCacheExpired ? "· 缓存已过期" : "· 来自缓存")
+                        .foregroundStyle(explorer.isCacheExpired ? Color.orange : Color.secondary)
+                        .fixedSize()
+                }
                 Button("取消") {
                     explorer.cancelScan()
                 }
                 .buttonStyle(.link)
                 .frame(width: 32)
+            } else if explorer.isShowingCachedData {
+                Text(explorer.isCacheExpired ? "缓存已过期 · 未刷新" : "缓存数据 · 未刷新")
+                    .foregroundStyle(explorer.isCacheExpired ? Color.orange : Color.secondary)
+                    .fixedSize()
+                if let node = explorer.current {
+                    Text("· \(node.visibleChildren.count) 项可显示 · 共 \(node.sizeString)")
+                        .monospacedDigit()
+                }
             } else if let node = explorer.current {
                 Text("\(node.visibleChildren.count) 项可显示 · 共 \(node.sizeString)")
                     .monospacedDigit()

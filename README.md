@@ -44,7 +44,16 @@ SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面�
 - “临时扫描（包含敏感路径）”只影响本次扫描，不会修改设置。
 - 修改设置后点击“应用并重新扫描”即可生效。
 
-### 4. 布局与记忆
+### 4. 扫描缓存
+
+- 每次**完整扫描**完成后自动保存快照；取消或失败的扫描不会写入缓存。
+- 下次启动或切换扫描目录时，先立即显示缓存结果，再在后台完整扫描；完成后用新树替换并刷新缓存。缓存刷新期间保留当前下钻位置。
+- 缓存按扫描根目录 + 排除规则分别存放；规则变化后不会误用旧缓存。
+- 使用紧凑二进制格式，子节点只存文件名，解码时从缓存根目录重建完整路径；`/Applications` 的完整树约 2 MB，加载约 0.2 秒。
+- 设置（⌘,）的“缓存”中可开关缓存、选择有效期（永不过期 / 1 小时 / 6 小时 / 1 天 / 7 天，默认 1 天）并查看、清理缓存。过期缓存仍会先显示，但会标注为已过期并立即后台刷新。
+- 缓存与当前显示共用时，状态栏显示“来自缓存”；缓存已过期时显示橙色提示。
+
+### 5. 布局与记忆
 
 - 主内容区（窗口减去左侧栏）默认按约 3:1 分配面积图与右侧详情栏。
 - 拖动分隔线可调整左侧栏、右侧栏宽度，宽度会写入 `UserDefaults`，下次启动恢复。
@@ -80,6 +89,9 @@ xcodebuild -project SpaceVac.xcodeproj \
 | 扫描排除设置 | `UserDefaults`，key `skipProtectedPaths` / `skipSensitivePaths` / `customExcludedPaths` |
 | 动态色块开关 | `UserDefaults`，key `liveTreemap`（默认开启） |
 | 预览方式 | `UserDefaults`，key `useSystemPreview`（默认关闭，使用应用内预览） |
+| 扫描缓存开关 | `UserDefaults`，key `cacheEnabled`（默认开启） |
+| 缓存有效期 | `UserDefaults`，key `cacheLifetime`（秒，默认 86400；0 表示永不过期） |
+| 扫描缓存快照 | `~/Library/Caches/me.whynbnb.SpaceVac/treemap/*.svc` |
 | 窗口位置与大小 | `UserDefaults`，key `SpaceVacWindowFrame` |
 | 左侧栏宽度 | `UserDefaults`，key `sidebarWidth` |
 | 右侧栏宽度 / 显示状态 | `UserDefaults`，key `inspectorWidth` / `inspectorVisible` |
@@ -105,16 +117,17 @@ SpaceVac/
 ├── SpaceVac/
 │   ├── SpaceVacApp.swift
 │   ├── Models/
-│   │   ├── DiskNode.swift              # 面积图节点
+│   │   ├── DiskNode.swift              # 面积图节点（含缓存解码初始化）
 │   │   ├── ScanService.swift           # 递归磁盘扫描
-│   │   ├── ExplorerModel.swift         # 扫描 / 下钻 / 面包屑状态
+│   │   ├── ScanCache.swift             # 紧凑二进制扫描缓存
+│   │   ├── ExplorerModel.swift         # 扫描 / 下钻 / 面包屑 / 缓存状态
 │   │   ├── FolderMark.swift            # 标记模型
 │   │   ├── NoteStore.swift             # 标记持久化
 │   │   └── QuickLocation.swift         # 常用目录
 │   ├── Views/
 │   │   ├── ContentView.swift
 │   │   ├── SidebarView.swift
-│   │   ├── TreemapView.swift           # squarified treemap + Canvas 绘制
+│   │   ├── TreemapView.swift           # squarified treemap + SwiftUI 色块
 │   │   ├── MarkDetailView.swift
 │   │   └── ChromeViews.swift           # 面包屑 / 状态栏
 │   ├── Support/
