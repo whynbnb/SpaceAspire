@@ -320,7 +320,7 @@ struct TreemapView: View {
         Button {
             onPreview(node)
         } label: {
-            Label("快速预览（空格）", systemImage: "eye")
+            Label("快速预览", systemImage: "eye")
         }
 
         Button {

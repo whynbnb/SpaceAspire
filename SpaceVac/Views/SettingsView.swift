@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage("skipSensitivePaths") private var skipSensitive = true
     @AppStorage("customExcludedPaths") private var customExclusions = ""
     @AppStorage("liveTreemap") private var liveTreemap = true
+    @AppStorage("useSystemPreview") private var useSystemPreview = false
 
     @State private var newPath = ""
 
@@ -21,6 +22,11 @@ struct SettingsView: View {
             Section("显示") {
                 Toggle("扫描时动态显示色块", isOn: $liveTreemap)
                 Text("开启后，扫描过程中会逐步显示已完成的目录色块；期间可随时点击、进入目录或预览，不会中断扫描。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Toggle("使用系统 Quick Look 预览", isOn: $useSystemPreview)
+                Text("默认关闭：应用包使用内置只读预览，避免 macOS 弹出“阻止修改 App”提示。开启后对所有项目使用系统预览。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

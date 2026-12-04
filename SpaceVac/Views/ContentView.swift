@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var appPreviewURL: URL?
 
     @AppStorage("inspectorVisible") private var inspectorVisible = true
+    @AppStorage("useSystemPreview") private var useSystemPreview = false
 
     @State private var sidebarWidth: CGFloat
     @State private var inspectorWidth: CGFloat
@@ -89,7 +90,7 @@ struct ContentView: View {
                                 explorer.scan(url: node.url)
                             },
                             onPreview: { node in
-                                if node.url.pathExtension.lowercased() == "app" {
+                                if !useSystemPreview, node.url.pathExtension.lowercased() == "app" {
                                     appPreviewURL = node.url
                                 } else {
                                     quickLook.preview(node.url)
