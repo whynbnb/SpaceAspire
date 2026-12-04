@@ -34,10 +34,8 @@ struct MarkDetailView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         header(path: path)
 
-                        if isDirectory(path) || isMarked(path) {
-                            directoryEditor(path: path)
-                        } else if exists(path) {
-                            fileInfo(path: path)
+                        if exists(path) || isMarked(path) {
+                            markEditor(path: path)
                         } else {
                             missingInfo(path: path)
                         }
@@ -74,7 +72,7 @@ struct MarkDetailView: View {
                 .font(.system(size: 30, weight: .light))
             Text("选择一个目录")
                 .font(.headline)
-            Text("点击面积图或侧边栏中的目录，即可添加标记和备注。")
+            Text("点击面积图中的文件或文件夹，即可添加标记和备注。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -86,7 +84,7 @@ struct MarkDetailView: View {
 
     private func header(path: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: (isDirectory(path) || isMarked(path)) ? "folder.fill" : "doc.fill")
+            Image(systemName: isDirectory(path) ? "folder.fill" : "doc.fill")
                 .font(.system(size: 26, weight: .regular))
                 .foregroundStyle(isDirectory(path) ? Color.accentColor : Color.secondary)
                 .frame(width: 32, height: 32)
@@ -108,13 +106,23 @@ struct MarkDetailView: View {
     }
 
     @ViewBuilder
-    private func directoryEditor(path: String) -> some View {
+    private func markEditor(path: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             if !exists(path) {
-                Label("目录当前不存在（可能已被删除或尚未创建），标记和备注仍会保留。", systemImage: "exclamationmark.triangle.fill")
+                Label("路径当前不存在（可能已被删除或尚未创建），标记和备注仍会保留。", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if !isDirectory(path), exists(path), let size = fileSize(path) {
+                HStack(spacing: 6) {
+                    Image(systemName: "doc.fill")
+                        .foregroundStyle(.secondary)
+                    Text("文件大小 \(size.fileSizeString)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             VStack(alignment: .leading, spacing: 5) {
@@ -239,24 +247,6 @@ struct MarkDetailView: View {
         }
     }
 
-    private func fileInfo(path: String) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("文件不能添加标记，只能为目录添加标记和备注。", systemImage: "info.circle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if let size = fileSize(path) {
-                Text("文件大小：\(size.fileSizeString)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Divider()
-            actions(path: path)
-        }
-    }
-
     private func missingInfo(path: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("目录当前不存在（可能已被删除或尚未创建）。", systemImage: "exclamationmark.triangle.fill")
@@ -264,7 +254,7 @@ struct MarkDetailView: View {
                 .foregroundStyle(.orange)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("标记会保留，目录重新出现后仍然有效。")
+            Text("标记会保留，路径重新出现后仍然有效。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

@@ -32,6 +32,26 @@ final class NoteStore: ObservableObject {
         return marks.first { $0.path == key }
     }
 
+    /// Most recently updated mark inside this directory, at any depth. Used
+    /// to hint that a folder contains marked items even when the folder itself
+    /// is not marked.
+    func descendantMark(for path: String) -> FolderMark? {
+        let key = descendantPrefix(for: path)
+        return marks
+            .filter { $0.path.hasPrefix(key) }
+            .max { $0.updatedAt < $1.updatedAt }
+    }
+
+    func descendantMarkCount(for path: String) -> Int {
+        let key = descendantPrefix(for: path)
+        return marks.filter { $0.path.hasPrefix(key) }.count
+    }
+
+    private func descendantPrefix(for path: String) -> String {
+        let base = PathUtils.canonical(path)
+        return base == "/" ? "/" : base + "/"
+    }
+
     @discardableResult
     func upsert(
         path: String,

@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var detailPath: String?
     @State private var quickLook = QuickLookPreviewer()
     @State private var appPreviewURL: URL?
+    @State private var showMarks = false
 
     @AppStorage("inspectorVisible") private var inspectorVisible = true
     @AppStorage("useSystemPreview") private var useSystemPreview = false
@@ -35,8 +36,6 @@ struct ContentView: View {
         NavigationSplitView {
             SidebarView(
                 explorer: explorer,
-                notes: notes,
-                detailPath: effectivePath,
                 onScan: { url in
                     detailPath = nil
                     explorer.scan(url: url)
@@ -71,6 +70,7 @@ struct ContentView: View {
                             node: explorer.current,
                             selectedID: explorer.selectedNode?.id,
                             isLoading: explorer.isScanning,
+                            notes: notes,
                             onSelect: { node in
                                 detailPath = node.url.path
                                 explorer.select(node)
@@ -171,23 +171,16 @@ struct ContentView: View {
 
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Section("扫描位置") {
-                        ForEach(QuickLocation.scanRoots) { location in
-                            Button(location.title) {
-                                detailPath = nil
-                                explorer.scan(url: location.url)
-                            }
-                        }
+                    Button {
+                        showMarks = true
+                    } label: {
+                        Label("标记", systemImage: "bookmark")
                     }
-                    Divider()
-                    Button("选择文件夹…") {
-                        chooseDirectory(forScan: true)
-                    }
-                    .keyboardShortcut("o", modifiers: .command)
+                    .keyboardShortcut("b", modifiers: .command)
                 } label: {
-                    Label("扫描", systemImage: "scope")
+                    Label("更多", systemImage: "ellipsis.circle")
                 }
-                .help("选择扫描位置")
+                .help("更多操作")
             }
         }
         .navigationTitle("SpaceVac")
@@ -222,6 +215,13 @@ struct ContentView: View {
             if let url = appPreviewURL {
                 AppInfoPreview(url: url) { appPreviewURL = nil }
             }
+        }
+        .sheet(isPresented: $showMarks) {
+            MarkListView(
+                notes: notes,
+                onSelect: { path in select(path: path) },
+                onAdd: { chooseDirectory(forScan: false) }
+            )
         }
     }
 

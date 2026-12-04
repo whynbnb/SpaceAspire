@@ -127,6 +127,7 @@ struct TreemapView: View {
     let node: DiskNode?
     let selectedID: String?
     let isLoading: Bool
+    @ObservedObject var notes: NoteStore
     let onSelect: (DiskNode) -> Void
     let onDrill: (DiskNode) -> Void
     let onOpenInFinder: (DiskNode) -> Void
@@ -191,8 +192,8 @@ struct TreemapView: View {
                 if let hoveredTile {
                     tooltip(for: hoveredTile.node)
                         .offset(
-                            x: min(max(hoverPoint.x + 14, 8), max(8, geo.size.width - 292)),
-                            y: min(max(hoverPoint.y + 14, 8), max(8, geo.size.height - 132))
+                            x: min(max(hoverPoint.x + 14, 8), max(8, geo.size.width - 300)),
+                            y: min(max(hoverPoint.y + 14, 8), max(8, geo.size.height - 200))
                         )
                 }
             }
@@ -270,6 +271,10 @@ struct TreemapView: View {
                 .animation(nil, value: tile.rect)
             }
         }
+        .overlay(alignment: .topLeading) {
+            markBadge(for: tile.node)
+                .padding(5)
+        }
         .frame(width: max(0, rect.width), height: max(0, rect.height))
         .position(x: rect.midX, y: rect.midY)
         .transition(.opacity)
@@ -277,6 +282,29 @@ struct TreemapView: View {
             .spring(response: 0.42, dampingFraction: 0.82, blendDuration: 0.15),
             value: tile.rect
         )
+    }
+
+    /// A filled dot means the item itself is marked. A hollow dot means the
+    /// folder contains marked items somewhere inside it.
+    @ViewBuilder
+    private func markBadge(for node: DiskNode) -> some View {
+        if let mark = notes.mark(for: node.url.path) {
+            Circle()
+                .fill(mark.tag.color)
+                .frame(width: 8, height: 8)
+                .overlay {
+                    Circle().stroke(Color.black.opacity(0.42), lineWidth: 0.8)
+                }
+                .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+        } else if node.isDirectory, let mark = notes.descendantMark(for: node.url.path) {
+            Circle()
+                .fill(Color.black.opacity(0.26))
+                .frame(width: 8, height: 8)
+                .overlay {
+                    Circle().stroke(mark.tag.color, lineWidth: 1.8)
+                }
+                .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+        }
     }
 
     private func truncated(_ text: String, width: CGFloat, fontSize: CGFloat) -> String {
@@ -379,6 +407,9 @@ struct TreemapView: View {
             }
             .font(.system(size: 11))
             .foregroundStyle(Color.secondary.opacity(0.95))
+
+            markInfo(for: node)
+
             Text(node.isDirectory ? "点击进入并平铺 · 右键更多操作" : "点击查看 · 右键更多操作")
                 .font(.system(size: 10))
                 .foregroundStyle(Color.secondary.opacity(0.8))
@@ -395,5 +426,45 @@ struct TreemapView: View {
         )
         .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private func markInfo(for node: DiskNode) -> some View {
+        if let mark = notes.mark(for: node.url.path) {
+            Divider()
+                .padding(.vertical, 2)
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(mark.tag.color)
+                    .frame(width: 8, height: 8)
+                Text("已标记 · \(mark.displayName)")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(1)
+            }
+            if !mark.note.isEmpty {
+                Text(mark.note)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.secondary.opacity(0.95))
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else if node.isDirectory, let mark = notes.descendantMark(for: node.url.path) {
+            Divider()
+                .padding(.vertical, 2)
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(Color.black.opacity(0.3))
+                    .frame(width: 8, height: 8)
+                    .overlay {
+                        Circle().stroke(mark.tag.color, lineWidth: 1.5)
+                    }
+                let count = notes.descendantMarkCount(for: node.url.path)
+                Text(count > 1 ? "内含 \(count) 项标记 · \(mark.displayName)" : "内含标记 · \(mark.displayName)")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Color.secondary.opacity(0.95))
+                    .lineLimit(1)
+            }
+        }
     }
 }

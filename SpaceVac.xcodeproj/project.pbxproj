@@ -22,6 +22,7 @@
 		851D321A31B2765C727F0DD3 /* ScanService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88A32175B818BAF59E9B87ED /* ScanService.swift */; };
 		9173DE69DBA11CE7DA1F79A0 /* PathUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDF657CC98ED009D6D67F5B /* PathUtils.swift */; };
 		949CA9BD6AF0AE5605396F4C /* ScanPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD079DC365DB8847B617F5AB /* ScanPolicy.swift */; };
+		A14390486C3700C26B6F759D /* MarkListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C303D3A752D0BFD2CA61BE /* MarkListView.swift */; };
 		A17D5B4B01078A008C36651D /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87D611AE1EB50964A3445B6F /* Theme.swift */; };
 		A4C1618E419A422993364573 /* FolderMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D7BC7322427979F5BDD65C5 /* FolderMark.swift */; };
 		AADE5C65DB4D01992A11CDBD /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5417B2ABB35020D07B3F8640 /* SidebarView.swift */; };
@@ -30,6 +31,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		22C303D3A752D0BFD2CA61BE /* MarkListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkListView.swift; sourceTree = "<group>"; };
 		29F9ED99E9E6600E4BB38878 /* NoteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteStore.swift; sourceTree = "<group>"; };
 		2C5B962620288092E6A189A1 /* QuickLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLocation.swift; sourceTree = "<group>"; };
 		2D7498B96B3CDA004BD6CC31 /* TreemapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreemapView.swift; sourceTree = "<group>"; };
@@ -87,6 +89,7 @@
 				C92DBD37362CC4923589B477 /* ChromeViews.swift */,
 				31A62368EAE2BEE8060996E4 /* ContentView.swift */,
 				F57C72C454F4E0B8979AAA43 /* MarkDetailView.swift */,
+				22C303D3A752D0BFD2CA61BE /* MarkListView.swift */,
 				814C775BE69DB26BC476EB6D /* SettingsView.swift */,
 				5417B2ABB35020D07B3F8640 /* SidebarView.swift */,
 				2D7498B96B3CDA004BD6CC31 /* TreemapView.swift */,
@@ -209,6 +212,7 @@
 				7E072026846AF8A86D5A1408 /* ExplorerModel.swift in Sources */,
 				A4C1618E419A422993364573 /* FolderMark.swift in Sources */,
 				66EB9B9B0BFA5581CA14470B /* MarkDetailView.swift in Sources */,
+				A14390486C3700C26B6F759D /* MarkListView.swift in Sources */,
 				3D530CB97B57B333EDE7C89E /* NoteStore.swift in Sources */,
 				9173DE69DBA11CE7DA1F79A0 /* PathUtils.swift in Sources */,
 				1E84281F972D365B9EF32FF0 /* QuickLocation.swift in Sources */,
