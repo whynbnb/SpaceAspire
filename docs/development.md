@@ -28,6 +28,12 @@ xcodebuild -project SpaceVac.xcodeproj \
 
 The app is produced at `build/Build/Products/Release/SpaceVac.app`. The project uses Swift 6 language mode with complete concurrency checking and builds only for arm64.
 
+To regenerate the app icon set after replacing `icon-source.png`:
+
+```bash
+swift tools/import_icon.swift icon-source.png
+```
+
 ## Project Layout
 
 ```
@@ -40,7 +46,7 @@ SpaceVac/
 │   ├── Support/                 # settings, themes, palettes, path helpers
 │   └── Resources/Assets.xcassets
 ├── docs/                        # screenshots and documentation
-├── tools/make_icon.swift        # programmatic icon generator
+├── tools/import_icon.swift      # generates the app icon set from a source image
 └── LICENSE
 ```
 

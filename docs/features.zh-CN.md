@@ -165,7 +165,7 @@ SpaceVac/
 │   │   └── ChromeViews.swift           # 面包屑 / 状态栏
 │   ├── Support/
 │   └── Resources/Assets.xcassets       # App 图标
-├── tools/make_icon.swift               # 程序化生成图标
+├── tools/import_icon.swift             # 从源图生成 App 图标集
 └── build/Build/Products/Release/SpaceVac.app  # 本地构建产物（忽略）
 ```
 

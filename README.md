@@ -1,5 +1,7 @@
 # SpaceVac
 
+<p align="center"><img src="docs/icon.png" width="112" alt="SpaceVac icon"></p>
+
 **English** | [中文](README.zh-CN.md)
 
 ![Swift](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)
