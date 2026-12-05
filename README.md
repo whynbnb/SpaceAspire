@@ -32,7 +32,7 @@ SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面�
 - 悬浮色块时，提示框会显示该项的直接标记（名称与备注），或内含标记的数量与名称。
 - 右上角“更多 → 标记”（⌘B）打开独立的标记列表窗口，支持搜索、跳转和移除标记；左侧栏不再显示标记列表。
 - 支持“在标记列表中置顶”；标记列表按置顶 + 更新时间排序。
-- 侧边栏内置常用软件数据目录入口：`Application Support`、`Containers`、`Group Containers`、`Caches`、`Preferences`、`Saved Application State`、`Logs`。
+- 侧边栏内置常用软件数据目录入口：`Application Support`、`Containers`、`Group Containers`、`Caches`、`Preferences`、`Saved Application State`、`Logs`。当前扫描结果已包含该目录时直接跳转；否则会自动切换为扫描该目录，规则视图下也能正常使用。
 - 路径不存在时标记仍然保留（适合记录已卸载应用的残留目录），并在标记列表中显示警告。
 - 支持在 Finder 中显示、复制路径、直接以该目录为根扫描。
 - 标记自动保存为 JSON，重启后恢复。

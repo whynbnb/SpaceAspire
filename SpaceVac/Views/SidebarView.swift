@@ -31,6 +31,7 @@ struct SidebarView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -54,12 +55,17 @@ struct SidebarView: View {
                         HStack(spacing: 6) {
                             Label(location.title, systemImage: location.systemImage)
                             Spacer(minLength: 4)
-                            if !directoryExists(location.url.path) {
+                            if selectedRuleID == nil && isCurrentPath(location) {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(.secondary)
+                            } else if !directoryExists(location.url.path) {
                                 Image(systemName: "questionmark.circle")
                                     .font(.system(size: 9))
                                     .foregroundStyle(.tertiary)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -81,6 +87,7 @@ struct SidebarView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -110,6 +117,11 @@ struct SidebarView: View {
 
     private func isCurrentRoot(_ location: QuickLocation) -> Bool {
         PathUtils.canonical(explorer.scanRoot.path) == PathUtils.canonical(location.url.path)
+    }
+
+    private func isCurrentPath(_ location: QuickLocation) -> Bool {
+        guard let current = explorer.current else { return false }
+        return PathUtils.canonical(current.url.path) == PathUtils.canonical(location.url.path)
     }
 
     private func directoryExists(_ path: String) -> Bool {

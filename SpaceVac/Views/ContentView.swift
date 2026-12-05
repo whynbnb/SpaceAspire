@@ -302,7 +302,21 @@ struct ContentView: View {
 
     private func select(path: String) {
         detailPath = path
-        explorer.navigateIfAvailable(path: path)
+        if explorer.navigateIfAvailable(path: path) { return }
+
+        // The path can be missing from the current tree when a rule group is
+        // flattening the view, or when the scan has not reached that branch
+        // yet. Shortcuts in the sidebar must still respond, so fall back to
+        // scanning the selected folder directly.
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else { return }
+        let url = URL(fileURLWithPath: path, isDirectory: isDirectory.boolValue)
+        if isDirectory.boolValue {
+            clearRuleSelection()
+            explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url), useCache: false)
+        } else {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        }
     }
 
     private func clearRuleSelection() {

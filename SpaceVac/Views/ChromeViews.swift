@@ -168,6 +168,7 @@ struct WidthSaver: View {
     var body: some View {
         GeometryReader { proxy in
             Color.clear
+                .allowsHitTesting(false)
                 .onAppear {
                     save(proxy.size.width)
                 }
