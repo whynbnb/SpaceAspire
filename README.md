@@ -61,8 +61,11 @@ SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面�
 - 设置（⌘,）的“缓存”中可开关缓存、选择有效期（永不过期 / 1 小时 / 6 小时 / 1 天 / 7 天，默认 1 天）并查看、清理缓存。过期缓存仍会先显示，但会标注为已过期并立即后台刷新。
 - 使用缓存启动扫描时，状态栏显示“正在刷新缓存”；缓存已过期时显示橙色提示。
 
-### 5. 布局与记忆
+### 5. 布局、语言与主题
 
+- 设置窗口顶部用“通用 / 缓存 / 扫描 / 排除”标签分类切换，常用选项更集中。
+- “通用”中可切换界面语言：跟随系统 / 中文 / English，切换后立即生效，无需重启。
+- 同一页可切换主题：跟随系统 / 浅色 / 深色；选择跟随系统时会随 macOS 外观自动变化。
 - 主内容区（窗口减去左侧栏）默认按约 3:1 分配面积图与右侧详情栏。
 - 拖动分隔线可调整左侧栏、右侧栏宽度，宽度会写入 `UserDefaults`，下次启动恢复。
 - 右侧详情栏可通过工具栏按钮收起/展开（⌘⌥R），面积图会占满主内容区。
@@ -96,6 +99,8 @@ xcodebuild -project SpaceVac.xcodeproj \
 | --- | --- |
 | 目录标记 / 备注 | `~/Library/Application Support/SpaceVac/marks.json` |
 | 扫描排除设置 | `UserDefaults`，key `skipProtectedPaths` / `skipSensitivePaths` / `customExcludedPaths` |
+| 界面语言 | `UserDefaults`，key `appLanguage`（`system` / `chinese` / `english`） |
+| 主题 | `UserDefaults`，key `appTheme`（`system` / `light` / `dark`） |
 | 动态色块开关 | `UserDefaults`，key `liveTreemap`（默认开启） |
 | 预览方式 | `UserDefaults`，key `useSystemPreview`（默认关闭，使用应用内预览） |
 | 扫描缓存开关 | `UserDefaults`，key `cacheEnabled`（默认开启） |

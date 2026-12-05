@@ -60,20 +60,22 @@ extension Int64 {
 
 extension Date {
     var shortDateTimeString: String {
-        formatted(date: .abbreviated, time: .shortened)
+        var style = Date.FormatStyle(date: .abbreviated, time: .shortened)
+        style.locale = AppLocalization.locale
+        return formatted(style)
     }
 }
 
 extension MarkTag {
     var title: String {
         switch self {
-        case .red: return "红"
-        case .orange: return "橙"
-        case .yellow: return "黄"
-        case .green: return "绿"
-        case .blue: return "蓝"
-        case .purple: return "紫"
-        case .gray: return "灰"
+        case .red: return L("红", "Red")
+        case .orange: return L("橙", "Orange")
+        case .yellow: return L("黄", "Yellow")
+        case .green: return L("绿", "Green")
+        case .blue: return L("蓝", "Blue")
+        case .purple: return L("紫", "Purple")
+        case .gray: return L("灰", "Gray")
         }
     }
 

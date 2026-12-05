@@ -60,47 +60,55 @@ struct BreadcrumbBar: View {
 struct StatusBarView: View {
     @ObservedObject var explorer: ExplorerModel
 
+    @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
+
     var body: some View {
         HStack(spacing: 10) {
             if explorer.isScanning {
                 ProgressView()
                     .controlSize(.small)
-                Text("\(explorer.isIncrementalScan ? "增量扫描中" : "扫描中") · \(explorer.scannedFiles.formatted()) 个文件 · \(explorer.scannedBytes.scanProgressSizeString)")
+                Text("\(explorer.isIncrementalScan ? L("增量扫描中", "Incremental scan") : L("扫描中", "Scanning")) · \(explorer.scannedFiles.formatted()) \(L("个文件", "files")) · \(explorer.scannedBytes.scanProgressSizeString)")
                     .monospacedDigit()
                     .fixedSize()
                 if explorer.isShowingCachedData {
-                    Text(explorer.isCacheExpired ? "· 正在刷新过期缓存" : "· 正在刷新缓存")
+                    Text(explorer.isCacheExpired
+                         ? L("· 正在刷新过期缓存", "· Refreshing expired cache")
+                         : L("· 正在刷新缓存", "· Refreshing cache"))
                         .foregroundStyle(explorer.isCacheExpired ? Color.orange : Color.secondary)
                         .fixedSize()
                 }
-                Button("取消") {
+                Button(L("取消", "Cancel")) {
                     explorer.cancelScan()
                 }
                 .buttonStyle(.link)
-                .frame(width: 32)
+                .fixedSize()
             } else if explorer.isShowingCachedData {
-                Text(explorer.isCacheExpired ? "缓存已过期 · 未刷新" : "缓存数据 · 未刷新")
+                Text(explorer.isCacheExpired
+                     ? L("缓存已过期 · 未刷新", "Cache expired · Not refreshed")
+                     : L("缓存数据 · 未刷新", "Cached data · Not refreshed"))
                     .foregroundStyle(explorer.isCacheExpired ? Color.orange : Color.secondary)
                     .fixedSize()
                 if let node = explorer.current {
-                    Text("· \(node.visibleChildren.count) 项可显示 · 共 \(node.sizeString)")
+                    Text("· \(node.visibleChildren.count) \(L("项可显示", "items shown")) · \(L("共", "total")) \(node.sizeString)")
                         .monospacedDigit()
                 }
             } else if let node = explorer.current {
-                Text("\(node.visibleChildren.count) 项可显示 · 共 \(node.sizeString)")
+                Text("\(node.visibleChildren.count) \(L("项可显示", "items shown")) · \(L("共", "total")) \(node.sizeString)")
                     .monospacedDigit()
                 if node.hiddenBytes > 0 {
-                    Text("· 另有小文件 \(node.hiddenBytes.fileSizeString)")
+                    Text(L("· 另有小文件 \(node.hiddenBytes.fileSizeString)",
+                           "· plus \(node.hiddenBytes.fileSizeString) in small files"))
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Text("就绪")
+                Text(L("就绪", "Ready"))
             }
 
             Spacer(minLength: 12)
 
             if explorer.lastScanDuration > 0 && !explorer.isScanning {
-                Text("耗时 \(String(format: "%.1f", explorer.lastScanDuration))s")
+                Text(L("耗时 \(String(format: "%.1f", explorer.lastScanDuration))s",
+                       "Took \(String(format: "%.1f", explorer.lastScanDuration))s"))
                     .foregroundStyle(.tertiary)
             }
 

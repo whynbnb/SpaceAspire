@@ -17,6 +17,7 @@ struct ContentView: View {
 
     @AppStorage("inspectorVisible") private var inspectorVisible = true
     @AppStorage("useSystemPreview") private var useSystemPreview = false
+    @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
     @State private var sidebarWidth: CGFloat
     @State private var inspectorWidth: CGFloat
@@ -38,8 +39,9 @@ struct ContentView: View {
             BreadcrumbBar(
                 nodes: explorer.breadcrumb,
                 emptyTitle: explorer.isScanning
-                    ? "正在扫描 \(PathUtils.abbreviated(explorer.scanRoot.path))…"
-                    : "没有可显示的内容"
+                    ? L("正在扫描 \(PathUtils.abbreviated(explorer.scanRoot.path))…",
+                        "Scanning \(PathUtils.abbreviated(explorer.scanRoot.path))…")
+                    : L("没有可显示的内容", "Nothing to display")
             ) { index in
                 explorer.jump(to: index)
                 detailPath = explorer.current?.url.path
@@ -168,7 +170,7 @@ struct ContentView: View {
                 }
                 .disabled(explorer.stack.isEmpty)
                 .keyboardShortcut("[", modifiers: .command)
-                .help("返回上一层 (⌘[)")
+                .help(L("返回上一层 (⌘[)", "Go back (⌘[)"))
 
                 Button {
                     detailPath = nil
@@ -177,7 +179,7 @@ struct ContentView: View {
                     Image(systemName: "arrow.clockwise")
                 }
                 .keyboardShortcut("r", modifiers: .command)
-                .help("重新扫描 (⌘R)")
+                .help(L("重新扫描 (⌘R)", "Rescan (⌘R)"))
             }
 
             ToolbarItemGroup(placement: .primaryAction) {
@@ -189,21 +191,21 @@ struct ContentView: View {
                     Image(systemName: "sidebar.right")
                 }
                 .keyboardShortcut("r", modifiers: [.command, .option])
-                .help("显示/隐藏右侧栏 (⌘⌥R)")
+                .help(L("显示/隐藏右侧栏 (⌘⌥R)", "Show/Hide Inspector (⌘⌥R)"))
 
                 Button {
                     showMoreMenu.toggle()
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
-                .help("更多操作")
+                .help(L("更多操作", "More"))
                 .popover(isPresented: $showMoreMenu, arrowEdge: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
                         Button {
                             showMoreMenu = false
                             showMarks = true
                         } label: {
-                            Label("标记", systemImage: "bookmark")
+                            Label(L("标记", "Marks"), systemImage: "bookmark")
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
@@ -236,13 +238,13 @@ struct ContentView: View {
             }
         }
         .alert(
-            "扫描失败",
+            L("扫描失败", "Scan Failed"),
             isPresented: Binding(
                 get: { explorer.errorMessage != nil },
                 set: { if !$0 { explorer.errorMessage = nil } }
             )
         ) {
-            Button("好") { explorer.errorMessage = nil }
+            Button(L("好", "OK")) { explorer.errorMessage = nil }
         } message: {
             Text(explorer.errorMessage ?? "")
         }
@@ -262,20 +264,21 @@ struct ContentView: View {
             )
         }
         .confirmationDialog(
-            "删除规则组？",
+            L("删除规则组？", "Delete Rule Group?"),
             isPresented: Binding(
                 get: { pendingDeleteRule != nil },
                 set: { if !$0 { pendingDeleteRule = nil } }
             ),
             presenting: pendingDeleteRule
         ) { group in
-            Button("删除", role: .destructive) {
+            Button(L("删除", "Delete"), role: .destructive) {
                 deleteRule(group)
                 pendingDeleteRule = nil
             }
-            Button("取消", role: .cancel) { pendingDeleteRule = nil }
+            Button(L("取消", "Cancel"), role: .cancel) { pendingDeleteRule = nil }
         } message: { group in
-            Text("“\(group.name)”及其条件将被永久删除。")
+            Text(L("“\(group.displayName)”及其条件将被永久删除。",
+                   "“\(group.displayName)” and its conditions will be permanently deleted."))
         }
         .sheet(item: $editingRule) { group in
             ScanRuleEditor(group: group, otherGroups: ruleGroups.filter { $0.id != group.id }) { updated in
@@ -345,8 +348,10 @@ struct ContentView: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        panel.prompt = forScan ? "扫描" : "选择"
-        panel.message = forScan ? "选择要分析磁盘占用的目录" : "选择要标记和备注的目录"
+        panel.prompt = forScan ? L("扫描", "Scan") : L("选择", "Choose")
+        panel.message = forScan
+            ? L("选择要分析磁盘占用的目录", "Choose a folder to analyze disk usage")
+            : L("选择要标记和备注的目录", "Choose a folder to mark and annotate")
         panel.directoryURL = explorer.scanRoot
 
         guard panel.runModal() == .OK, let url = panel.url else { return }

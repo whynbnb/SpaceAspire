@@ -8,8 +8,8 @@ enum ScanRuleOperator: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .and: "与（全部满足）"
-        case .or: "或（任一满足）"
+        case .and: L("与（全部满足）", "All (AND)")
+        case .or: L("或（任一满足）", "Any (OR)")
         }
     }
 }
@@ -24,10 +24,10 @@ enum ScanRuleConditionKind: String, Codable, CaseIterable, Identifiable, Sendabl
 
     var title: String {
         switch self {
-        case .pathPattern: "路径通配符"
-        case .namePattern: "名称通配符"
-        case .bundleIdentifierPattern: "Bundle ID 通配符"
-        case .ruleReference: "引用规则组"
+        case .pathPattern: L("路径通配符", "Path Wildcard")
+        case .namePattern: L("名称通配符", "Name Wildcard")
+        case .bundleIdentifierPattern: L("Bundle ID 通配符", "Bundle ID Wildcard")
+        case .ruleReference: L("引用规则组", "Referenced Rule Group")
         }
     }
 }
@@ -38,7 +38,7 @@ enum ScanRuleEffect: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    var title: String { self == .include ? "包含" : "排除" }
+    var title: String { self == .include ? L("包含", "Include") : L("排除", "Exclude") }
 }
 
 struct ScanRuleCondition: Codable, Identifiable, Hashable, Sendable {
@@ -50,7 +50,7 @@ struct ScanRuleCondition: Codable, Identifiable, Hashable, Sendable {
 
 struct ScanRuleGroup: Codable, Identifiable, Hashable, Sendable {
     var id = UUID()
-    var name = "新规则组"
+    var name = L("新规则组", "New Rule Group")
     var effect: ScanRuleEffect = .exclude
     var joinOperator: ScanRuleOperator = .or
     var negated = false
@@ -86,6 +86,20 @@ struct ScanRuleGroup: Codable, Identifiable, Hashable, Sendable {
         negated = try container.decodeIfPresent(Bool.self, forKey: .negated) ?? false
         flattenMatches = try container.decodeIfPresent(Bool.self, forKey: .flattenMatches) ?? false
         conditions = try container.decodeIfPresent([ScanRuleCondition].self, forKey: .conditions) ?? []
+    }
+}
+
+extension ScanRuleGroup {
+    /// Built-in groups keep stable internal names so migrations and cache keys
+    /// stay stable; only their visible title follows the interface language.
+    var displayName: String {
+        guard AppLocalization.isEnglish else { return name }
+        switch name {
+        case "应用": return "Applications"
+        case "系统文件": return "System Files"
+        case "新规则组": return "New Rule Group"
+        default: return name
+        }
     }
 }
 
@@ -247,7 +261,7 @@ struct ScanRuleEvaluator: Sendable {
         }
         return DiskNode(
             url: root.url,
-            name: group.name,
+            name: group.displayName,
             isDirectory: true,
             size: totalSize,
             fileCount: totalFiles,

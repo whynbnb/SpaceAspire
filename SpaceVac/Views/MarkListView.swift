@@ -10,6 +10,7 @@ struct MarkListView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
     private var filtered: [FolderMark] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -25,7 +26,7 @@ struct MarkListView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
-                    TextField("搜索标记、备注或路径", text: $query)
+                    TextField(L("搜索标记、备注或路径", "Search marks, notes, or paths"), text: $query)
                         .textFieldStyle(.roundedBorder)
                     Button {
                         dismiss()
@@ -34,7 +35,7 @@ struct MarkListView: View {
                         Image(systemName: "plus")
                     }
                     .buttonStyle(.borderless)
-                    .help("添加标记")
+                    .help(L("添加标记", "Add mark"))
                 }
                 .padding(12)
 
@@ -42,11 +43,14 @@ struct MarkListView: View {
                     VStack(spacing: 8) {
                         Image(systemName: "bookmark")
                             .font(.system(size: 28, weight: .light))
-                        Text(query.isEmpty ? "还没有标记" : "没有匹配的标记")
+                        Text(query.isEmpty
+                             ? L("还没有标记", "No marks yet")
+                             : L("没有匹配的标记", "No matching marks"))
                             .font(.headline)
                         Text(query.isEmpty
-                             ? "在右侧详情栏为文件或文件夹添加标记、颜色和备注。"
-                             : "换个关键词再试一次。")
+                             ? L("在右侧详情栏为文件或文件夹添加标记、颜色和备注。",
+                                 "Add marks, colors, and notes to a file or folder in the inspector.")
+                             : L("换个关键词再试一次。", "Try a different keyword."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -60,19 +64,19 @@ struct MarkListView: View {
                     .listStyle(.inset)
                 }
             }
-            .navigationTitle("标记")
+            .navigationTitle(L("标记", "Marks"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
+                    Button(L("完成", "Done")) { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         dismiss()
                         onAdd()
                     } label: {
-                        Label("添加标记", systemImage: "plus")
+                        Label(L("添加标记", "Add Mark"), systemImage: "plus")
                     }
-                    .help("选择文件或文件夹添加标记")
+                    .help(L("选择文件或文件夹添加标记", "Choose a file or folder to mark"))
                 }
             }
         }
@@ -102,7 +106,7 @@ struct MarkListView: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.system(size: 9))
                             .foregroundStyle(.orange)
-                            .help("路径当前不存在")
+                            .help(L("路径当前不存在", "Path no longer exists"))
                     }
                 }
                 Text(mark.note.isEmpty ? PathUtils.abbreviated(mark.path) : mark.note)
@@ -124,15 +128,15 @@ struct MarkListView: View {
             dismiss()
         }
         .contextMenu {
-            Button("在 Finder 中显示") {
+            Button(L("在 Finder 中显示", "Show in Finder")) {
                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: mark.path)])
             }
-            Button("复制路径") {
+            Button(L("复制路径", "Copy Path")) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(mark.path, forType: .string)
             }
             Divider()
-            Button("移除标记", role: .destructive) {
+            Button(L("移除标记", "Remove Mark"), role: .destructive) {
                 notes.remove(mark)
             }
         }

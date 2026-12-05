@@ -17,25 +17,25 @@ extension QuickLocation {
         return [
             QuickLocation(
                 id: "home",
-                title: "主目录",
+                title: L("主目录", "Home"),
                 systemImage: "house",
                 url: home
             ),
             QuickLocation(
                 id: "applications",
-                title: "应用程序",
+                title: L("应用程序", "Applications"),
                 systemImage: "square.grid.2x2",
                 url: URL(fileURLWithPath: "/Applications", isDirectory: true)
             ),
             QuickLocation(
                 id: "library",
-                title: "用户资源库",
+                title: L("用户资源库", "User Library"),
                 systemImage: "books.vertical",
                 url: home.appendingPathComponent("Library", isDirectory: true)
             ),
             QuickLocation(
                 id: "root",
-                title: "整个磁盘",
+                title: L("整个磁盘", "Entire Disk"),
                 systemImage: "internaldrive",
                 url: URL(fileURLWithPath: "/", isDirectory: true)
             )

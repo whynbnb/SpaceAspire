@@ -13,9 +13,11 @@ struct SidebarView: View {
     let onDeleteRule: (ScanRuleGroup) -> Void
     let onSelectRule: (ScanRuleGroup) -> Void
 
+    @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
+
     var body: some View {
         List {
-            Section("扫描") {
+            Section(L("扫描", "Scan")) {
                 ForEach(QuickLocation.scanRoots) { location in
                     Button {
                         onScan(location.url)
@@ -38,13 +40,13 @@ struct SidebarView: View {
                 Button {
                     onAddDirectory()
                 } label: {
-                    Label("选择文件夹…", systemImage: "folder.badge.plus")
+                    Label(L("选择文件夹…", "Choose Folder…"), systemImage: "folder.badge.plus")
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
 
-            Section("应用数据") {
+            Section(L("应用数据", "App Data")) {
                 ForEach(QuickLocation.appData) { location in
                     Button {
                         onSelectPath(location.url.path)
@@ -71,7 +73,7 @@ struct SidebarView: View {
                         onSelectRule(group)
                     } label: {
                         HStack(spacing: 6) {
-                            Label(group.name, systemImage: "line.3.horizontal.decrease.circle")
+                            Label(group.displayName, systemImage: "line.3.horizontal.decrease.circle")
                             Spacer(minLength: 4)
                             if selectedRuleID == group.id {
                                 Image(systemName: "checkmark")
@@ -83,21 +85,21 @@ struct SidebarView: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button("编辑规则组…") { onEditRule(group) }
-                        Button("删除规则组…", role: .destructive) { onDeleteRule(group) }
+                        Button(L("编辑规则组…", "Edit Rule Group…")) { onEditRule(group) }
+                        Button(L("删除规则组…", "Delete Rule Group…"), role: .destructive) { onDeleteRule(group) }
                     }
-                    .help("选择并应用规则组")
+                    .help(L("选择并应用规则组", "Select and apply this rule group"))
                 }
             } header: {
                 HStack {
-                    Text("自定义分组")
+                    Text(L("自定义分组", "Custom Groups"))
                     Spacer()
                     Button(action: onAddRule) {
                         Image(systemName: "plus")
                             .font(.system(size: 11, weight: .semibold))
                     }
                     .buttonStyle(.borderless)
-                    .help("添加规则组")
+                    .help(L("添加规则组", "Add rule group"))
                 }
             }
 

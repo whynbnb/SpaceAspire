@@ -13,6 +13,7 @@ struct MarkDetailView: View {
     @State private var showSaved = false
     @State private var showCopied = false
     @State private var confirmRemove = false
+    @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
     init(path: String?, notes: NoteStore, onScanHere: @escaping (URL) -> Void) {
         self.path = path
@@ -44,8 +45,8 @@ struct MarkDetailView: View {
         .background {
             Color(nsColor: .windowBackgroundColor)
         }
-        .confirmationDialog("移除标记？", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("移除", role: .destructive) {
+        .confirmationDialog(L("移除标记？", "Remove Mark?"), isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button(L("移除", "Remove"), role: .destructive) {
                 if let path {
                     notes.remove(path: path)
                     noteText = ""
@@ -54,9 +55,10 @@ struct MarkDetailView: View {
                     name = PathUtils.displayName(for: path)
                 }
             }
-            Button("取消", role: .cancel) {}
+            Button(L("取消", "Cancel"), role: .cancel) {}
         } message: {
-            Text("备注会一起删除，磁盘上的文件不受影响。")
+            Text(L("备注会一起删除，磁盘上的文件不受影响。",
+                   "The note will also be deleted. Files on disk are not affected."))
         }
     }
 
@@ -79,9 +81,10 @@ struct MarkDetailView: View {
         VStack(spacing: 10) {
             Image(systemName: "sidebar.right")
                 .font(.system(size: 30, weight: .light))
-            Text("选择一个目录")
+            Text(L("选择一个目录", "Select a Folder"))
                 .font(.headline)
-            Text("点击面积图中的文件或文件夹，即可添加标记和备注。")
+            Text(L("点击面积图中的文件或文件夹，即可添加标记和备注。",
+                   "Click a file or folder in the treemap to add marks and notes."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -118,7 +121,9 @@ struct MarkDetailView: View {
     private func markEditor(path: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             if !exists(path) {
-                Label("路径当前不存在（可能已被删除或尚未创建），标记和备注仍会保留。", systemImage: "exclamationmark.triangle.fill")
+                Label(L("路径当前不存在（可能已被删除或尚未创建），标记和备注仍会保留。",
+                        "This path no longer exists (it may have been deleted or not created yet). The mark and note will be kept."),
+                      systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
@@ -128,22 +133,22 @@ struct MarkDetailView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "doc.fill")
                         .foregroundStyle(.secondary)
-                    Text("文件大小 \(size.fileSizeString)")
+                    Text(L("文件大小 \(size.fileSizeString)", "File size \(size.fileSizeString)"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
 
             VStack(alignment: .leading, spacing: 5) {
-                Text("显示名称")
+                Text(L("显示名称", "Display name"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
-                TextField("目录名称", text: $name)
+                TextField(L("目录名称", "Folder name"), text: $name)
                     .textFieldStyle(.roundedBorder)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("标记颜色")
+                Text(L("标记颜色", "Mark color"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                 HStack(spacing: 6) {
@@ -178,12 +183,13 @@ struct MarkDetailView: View {
             }
 
             VStack(alignment: .leading, spacing: 5) {
-                Text("备注")
+                Text(L("备注", "Note"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                 ZStack(alignment: .topLeading) {
                     if noteText.isEmpty {
-                        Text("例如：微信聊天记录与缓存，缓存可清理；聊天记录保留。")
+                        Text(L("例如：微信聊天记录与缓存，缓存可清理；聊天记录保留。",
+                               "For example: WeChat chats and caches; caches can be cleared, chats kept."))
                             .font(.system(size: 11))
                             .foregroundStyle(.tertiary)
                             .padding(.horizontal, 5)
@@ -210,13 +216,14 @@ struct MarkDetailView: View {
                 Button {
                     save(path: path)
                 } label: {
-                    Label(isMarked(path) ? "保存修改" : "添加标记", systemImage: "bookmark.fill")
+                    Label(isMarked(path) ? L("保存修改", "Save Changes") : L("添加标记", "Add Mark"),
+                          systemImage: "bookmark.fill")
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut("s", modifiers: .command)
 
                 if showSaved {
-                    Label("已保存", systemImage: "checkmark.circle.fill")
+                    Label(L("已保存", "Saved"), systemImage: "checkmark.circle.fill")
                         .font(.caption)
                         .foregroundStyle(.green)
                         .transition(.opacity)
@@ -226,7 +233,7 @@ struct MarkDetailView: View {
             }
 
             if isMarked(path) {
-                Toggle("在标记列表中置顶", isOn: $isPinned)
+                Toggle(L("在标记列表中置顶", "Pin in mark list"), isOn: $isPinned)
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .onChange(of: isPinned) { _, newValue in
@@ -235,7 +242,8 @@ struct MarkDetailView: View {
                     }
 
                 if let mark = notes.mark(for: path) {
-                    Text("更新于 \(mark.updatedAt.shortDateTimeString)")
+                    Text(L("更新于 \(mark.updatedAt.shortDateTimeString)",
+                           "Updated \(mark.updatedAt.shortDateTimeString)"))
                         .font(.system(size: 9))
                         .foregroundStyle(.tertiary)
                 }
@@ -249,7 +257,7 @@ struct MarkDetailView: View {
                 Button(role: .destructive) {
                     confirmRemove = true
                 } label: {
-                    Label("移除标记", systemImage: "bookmark.slash")
+                    Label(L("移除标记", "Remove Mark"), systemImage: "bookmark.slash")
                 }
                 .buttonStyle(.bordered)
             }
@@ -258,12 +266,15 @@ struct MarkDetailView: View {
 
     private func missingInfo(path: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("目录当前不存在（可能已被删除或尚未创建）。", systemImage: "exclamationmark.triangle.fill")
+            Label(L("目录当前不存在（可能已被删除或尚未创建）。",
+                    "This folder no longer exists (it may have been deleted or not created yet)."),
+                  systemImage: "exclamationmark.triangle.fill")
                 .font(.caption)
                 .foregroundStyle(.orange)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("标记会保留，路径重新出现后仍然有效。")
+            Text(L("标记会保留，路径重新出现后仍然有效。",
+                   "The mark is kept and will work again if the path reappears."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -295,7 +306,7 @@ struct MarkDetailView: View {
                     showCopied = false
                 }
             } label: {
-                Label(showCopied ? "已复制" : "复制路径", systemImage: "doc.on.doc")
+                Label(showCopied ? L("已复制", "Copied") : L("复制路径", "Copy Path"), systemImage: "doc.on.doc")
             }
             .buttonStyle(.bordered)
         }
@@ -305,7 +316,7 @@ struct MarkDetailView: View {
         Button {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         } label: {
-            Label("在 Finder 中显示", systemImage: "finder")
+            Label(L("在 Finder 中显示", "Show in Finder"), systemImage: "finder")
         }
         .buttonStyle(.bordered)
     }
@@ -314,7 +325,7 @@ struct MarkDetailView: View {
         Button {
             onScanHere(URL(fileURLWithPath: path, isDirectory: true))
         } label: {
-            Label("扫描此目录", systemImage: "scope")
+            Label(L("扫描此目录", "Scan This Folder"), systemImage: "scope")
         }
         .buttonStyle(.bordered)
         .disabled(!exists(path))

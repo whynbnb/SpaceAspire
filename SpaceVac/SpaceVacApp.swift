@@ -2,10 +2,18 @@ import SwiftUI
 
 @main
 struct SpaceVacApp: App {
+    init() {
+        UserDefaults.standard.register(defaults: [
+            AppSettings.languageKey: AppLanguage.system.rawValue,
+            AppSettings.themeKey: AppTheme.system.rawValue
+        ])
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .frame(minWidth: 1060, minHeight: 640)
+                .appTheme()
         }
         .defaultSize(width: 1280, height: 820)
         .commands {
@@ -14,6 +22,8 @@ struct SpaceVacApp: App {
 
         Settings {
             SettingsView()
+                .appTheme()
         }
+        .defaultSize(width: 760, height: 560)
     }
 }

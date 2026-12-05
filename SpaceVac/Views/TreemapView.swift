@@ -138,6 +138,7 @@ struct TreemapView: View {
     @State private var hoveredID: String?
     @State private var hoverPoint: CGPoint = .zero
     @State private var contextNode: DiskNode?
+    @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
     var body: some View {
         GeometryReader { geo in
@@ -205,14 +206,15 @@ struct TreemapView: View {
         VStack(spacing: 10) {
             Image(systemName: isLoading ? "hourglass" : "square.split.2x2")
                 .font(.system(size: 28, weight: .light))
-            Text(isLoading ? "正在扫描…" : "没有可显示的内容")
+            Text(isLoading ? L("正在扫描…", "Scanning…") : L("没有可显示的内容", "Nothing to display"))
                 .font(.headline)
             if !isLoading, let node {
-                Text("\(node.size.fileSizeString) · \(node.fileCount) 个文件")
+                Text("\(node.size.fileSizeString) · \(node.fileCount) \(L("个文件", "files"))")
                     .font(.caption)
                     .monospacedDigit()
                 if node.hiddenBytes > 0 {
-                    Text("其中 \(node.hiddenBytes.fileSizeString) 是小于 64 KB 的文件，未单独展开")
+                    Text(L("其中 \(node.hiddenBytes.fileSizeString) 是小于 64 KB 的文件，未单独展开",
+                           "\(node.hiddenBytes.fileSizeString) is in files smaller than 64 KB and not expanded separately"))
                         .font(.caption2)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 320)
@@ -336,7 +338,8 @@ struct TreemapView: View {
                 NSWorkspace.shared.open(node.url)
             }
         } label: {
-            Label(node.isDirectory ? "打开并平铺" : "打开", systemImage: node.isDirectory ? "square.grid.2x2" : "arrow.right.circle")
+            Label(node.isDirectory ? L("打开并平铺", "Open and Tile") : L("打开", "Open"),
+                  systemImage: node.isDirectory ? "square.grid.2x2" : "arrow.right.circle")
         }
 
         Divider()
@@ -344,19 +347,19 @@ struct TreemapView: View {
         Button {
             onPreview(node)
         } label: {
-            Label("快速预览", systemImage: "eye")
+            Label(L("快速预览", "Quick Look"), systemImage: "eye")
         }
 
         Button {
             onOpenInFinder(node)
         } label: {
-            Label("在 Finder 中显示", systemImage: "finder")
+            Label(L("在 Finder 中显示", "Show in Finder"), systemImage: "finder")
         }
 
         Button {
             onCopyPath(node)
         } label: {
-            Label("复制路径", systemImage: "doc.on.doc")
+            Label(L("复制路径", "Copy Path"), systemImage: "doc.on.doc")
         }
 
         if node.isDirectory {
@@ -364,7 +367,7 @@ struct TreemapView: View {
             Button {
                 onScanHere(node)
             } label: {
-                Label("以此目录重新扫描", systemImage: "scope")
+                Label(L("以此目录重新扫描", "Rescan from This Folder"), systemImage: "scope")
             }
         }
     }
@@ -387,7 +390,7 @@ struct TreemapView: View {
                 .truncationMode(.middle)
                 .fixedSize(horizontal: false, vertical: true)
             if node.name != node.displayName {
-                Text("实际名称：\(node.name)")
+                Text(L("实际名称：\(node.name)", "Actual name: \(node.name)"))
                     .font(.system(size: 10))
                     .foregroundStyle(Color.secondary.opacity(0.85))
                     .lineLimit(1)
@@ -396,9 +399,9 @@ struct TreemapView: View {
             HStack(spacing: 12) {
                 Label(node.sizeString, systemImage: "internaldrive")
                 if node.isDirectory {
-                    Label("\(node.children.count) 项", systemImage: "folder")
+                    Label("\(node.children.count) \(L("项", "items"))", systemImage: "folder")
                 } else {
-                    Label("文件", systemImage: "doc")
+                    Label(L("文件", "File"), systemImage: "doc")
                 }
             }
             .font(.system(size: 11))
@@ -406,7 +409,9 @@ struct TreemapView: View {
 
             markInfo(for: node)
 
-            Text(node.isDirectory ? "点击进入并平铺 · 右键更多操作" : "点击查看 · 右键更多操作")
+            Text(node.isDirectory
+                 ? L("点击进入并平铺 · 右键更多操作", "Click to open and tile · Right-click for more")
+                 : L("点击查看 · 右键更多操作", "Click to view · Right-click for more"))
                 .font(.system(size: 10))
                 .foregroundStyle(Color.secondary.opacity(0.8))
         }
@@ -433,7 +438,7 @@ struct TreemapView: View {
                 Circle()
                     .fill(mark.tag.color)
                     .frame(width: 8, height: 8)
-                Text("已标记 · \(mark.displayName)")
+                Text(L("已标记 · \(mark.displayName)", "Marked · \(mark.displayName)"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
@@ -456,7 +461,9 @@ struct TreemapView: View {
                         Circle().stroke(mark.tag.color, lineWidth: 1.5)
                     }
                 let count = notes.descendantMarkCount(for: node.url.path)
-                Text(count > 1 ? "内含 \(count) 项标记 · \(mark.displayName)" : "内含标记 · \(mark.displayName)")
+                Text(count > 1
+                     ? L("内含 \(count) 项标记 · \(mark.displayName)", "\(count) marks inside · \(mark.displayName)")
+                     : L("内含标记 · \(mark.displayName)", "Contains a mark · \(mark.displayName)"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Color.secondary.opacity(0.95))
                     .lineLimit(1)

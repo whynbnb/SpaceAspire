@@ -9,6 +9,8 @@ struct AppInfoPreview: View {
     let url: URL
     let onClose: () -> Void
 
+    @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
+
     private var appName: String {
         FileManager.default.displayName(atPath: url.path)
     }
@@ -21,13 +23,13 @@ struct AppInfoPreview: View {
         var result: [(String, String)] = []
         if let bundle = Bundle(url: url) {
             if let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                result.append(("版本", version))
+                result.append((L("版本", "Version"), version))
             }
             if let identifier = bundle.object(forInfoDictionaryKey: "CFBundleIdentifier") as? String {
                 result.append(("Bundle ID", identifier))
             }
         }
-        result.append(("路径", url.path))
+        result.append((L("路径", "Path"), url.path))
         return result
     }
 
@@ -41,7 +43,7 @@ struct AppInfoPreview: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(appName)
                         .font(.system(size: 20, weight: .semibold))
-                    Text("应用程序")
+                    Text(L("应用程序", "Application"))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
@@ -63,7 +65,7 @@ struct AppInfoPreview: View {
 
             HStack {
                 Spacer()
-                Button("关闭") { onClose() }
+                Button(L("关闭", "Close")) { onClose() }
                     .keyboardShortcut(.cancelAction)
             }
         }

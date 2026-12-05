@@ -145,7 +145,8 @@ final class ExplorerModel: ObservableObject {
                     }
                 }
             } else {
-                self.errorMessage = "无法读取 \(target.path)。请检查目录权限后重试。"
+                self.errorMessage = L("无法读取 \(target.path)。请检查目录权限后重试。",
+                                      "Unable to read \(target.path). Check folder permissions and try again.")
             }
             self.isIncrementalScan = false
         }
