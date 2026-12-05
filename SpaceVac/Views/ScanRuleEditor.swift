@@ -70,6 +70,29 @@ struct ScanRuleEditor: View {
                     .frame(width: 160)
                 }
 
+                LabeledContent("平铺层级") {
+                    Picker("平铺层级", selection: $group.flattenMatches) {
+                        Text("保留原始层级").tag(false)
+                        Text("平铺到匹配项").tag(true)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 200)
+                    .disabled(group.effect == .exclude)
+                }
+
+                if group.effect == .exclude {
+                    Text("平铺匹配项仅适用于包含规则；排除规则会直接移除命中项。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else if group.flattenMatches {
+                    Text("规则命中的目录或文件会直接作为顶层色块。例如“应用”规则会平铺显示所有 .app 的大小。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
                 LabeledContent("对整个规则组取反") {
                     Toggle("对整个规则组取反", isOn: $group.negated)
                         .labelsHidden()

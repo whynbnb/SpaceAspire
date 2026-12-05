@@ -20,6 +20,7 @@ final class ExplorerModel: ObservableObject {
 
     private var scanTask: Task<Void, Never>?
     private var scanID = UUID()
+    private var presentationEvaluator: ScanRuleEvaluator?
 
     private static let lastRootKey = "lastScanRootPath"
 
@@ -53,6 +54,7 @@ final class ExplorerModel: ObservableObject {
         scanID = id
         let target = scanRoot
         let effectivePolicy = policy ?? ScanPolicy.current
+        presentationEvaluator = effectivePolicy.ruleEvaluator
 
         isScanning = true
         isIncrementalScan = false
@@ -81,7 +83,9 @@ final class ExplorerModel: ObservableObject {
         }
         let partialHandler: @Sendable (DiskNode) async -> Void = { @MainActor [weak self] partial in
             guard let self, self.scanID == id else { return }
-            self.showTree(partial, animate: self.root != nil)
+            // Keep the raw hierarchy during live updates; flattening arrives
+            // with the completed tree once every matching item has a size.
+            self.showTree(partial, animate: self.root != nil, flattenRuleMatches: false)
         }
 
         scanTask = Task(priority: .utility) { [weak self] in
@@ -147,7 +151,10 @@ final class ExplorerModel: ObservableObject {
         }
     }
 
-    private func showTree(_ node: DiskNode, animate: Bool) {
+    private func showTree(_ rawNode: DiskNode, animate: Bool, flattenRuleMatches: Bool = true) {
+        let node = flattenRuleMatches
+            ? (presentationEvaluator?.flattenedRoot(rawNode) ?? rawNode)
+            : rawNode
         // Keep the same drill-down path as its contents refresh. If a folder
         // was removed, fall back to its nearest surviving ancestor.
         var refreshedStack: [DiskNode] = []

@@ -54,13 +54,46 @@ struct ScanRuleGroup: Codable, Identifiable, Hashable, Sendable {
     var effect: ScanRuleEffect = .exclude
     var joinOperator: ScanRuleOperator = .or
     var negated = false
+    /// Shows matched items as top-level treemap tiles instead of their parent
+    /// hierarchy. For the app rule this makes every `.app` a first-level tile.
+    var flattenMatches = false
     var conditions: [ScanRuleCondition] = []
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, effect, joinOperator, negated, flattenMatches, conditions
+    }
+
+    init() {}
+
+    init(id: UUID = UUID(), name: String, effect: ScanRuleEffect = .exclude,
+         joinOperator: ScanRuleOperator = .or, negated: Bool = false,
+         flattenMatches: Bool = false, conditions: [ScanRuleCondition] = []) {
+        self.id = id
+        self.name = name
+        self.effect = effect
+        self.joinOperator = joinOperator
+        self.negated = negated
+        self.flattenMatches = flattenMatches
+        self.conditions = conditions
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        effect = try container.decodeIfPresent(ScanRuleEffect.self, forKey: .effect) ?? .exclude
+        joinOperator = try container.decodeIfPresent(ScanRuleOperator.self, forKey: .joinOperator) ?? .or
+        negated = try container.decodeIfPresent(Bool.self, forKey: .negated) ?? false
+        flattenMatches = try container.decodeIfPresent(Bool.self, forKey: .flattenMatches) ?? false
+        conditions = try container.decodeIfPresent([ScanRuleCondition].self, forKey: .conditions) ?? []
+    }
 }
 
 enum ScanRuleStore {
     private static let key = "scanRuleGroups"
     private static let selectedGroupKey = "selectedScanRuleGroupID"
     private static let migrationKey = "scanRuleGroupsSelectionMigration"
+    private static let flattenMigrationKey = "scanRuleGroupsFlattenMigration"
 
     static var selectedGroupID: UUID? {
         get {
@@ -71,21 +104,30 @@ enum ScanRuleStore {
     }
 
     static var groups: [ScanRuleGroup] {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let groups = try? JSONDecoder().decode([ScanRuleGroup].self, from: data) else {
-            let defaults = starterGroups()
-            save(defaults)
-            return defaults
+        let defaults = UserDefaults.standard
+        guard let data = defaults.data(forKey: key),
+              var groups = try? JSONDecoder().decode([ScanRuleGroup].self, from: data) else {
+            let starters = starterGroups()
+            save(starters)
+            return starters
         }
-        if !UserDefaults.standard.bool(forKey: migrationKey) {
-            var migrated = groups
-            for index in migrated.indices where ["应用", "系统文件"].contains(migrated[index].name) {
-                migrated[index].effect = .include
+
+        var changed = false
+        if !defaults.bool(forKey: migrationKey) {
+            for index in groups.indices where ["应用", "系统文件"].contains(groups[index].name) {
+                groups[index].effect = .include
             }
-            save(migrated)
-            UserDefaults.standard.set(true, forKey: migrationKey)
-            return migrated
+            defaults.set(true, forKey: migrationKey)
+            changed = true
         }
+        if !defaults.bool(forKey: flattenMigrationKey) {
+            for index in groups.indices where groups[index].name == "应用" {
+                groups[index].flattenMatches = true
+            }
+            defaults.set(true, forKey: flattenMigrationKey)
+            changed = true
+        }
+        if changed { save(groups) }
         return groups
     }
 
@@ -97,7 +139,7 @@ enum ScanRuleStore {
     static func starterGroups() -> [ScanRuleGroup] {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         return [
-            ScanRuleGroup(name: "应用", effect: .include, conditions: [
+            ScanRuleGroup(name: "应用", effect: .include, flattenMatches: true, conditions: [
                 ScanRuleCondition(value: "/Applications/**/*.app/**"),
                 ScanRuleCondition(value: "/System/Applications/**/*.app/**"),
                 ScanRuleCondition(value: home + "/Applications/**/*.app/**")
@@ -174,6 +216,54 @@ struct ScanRuleEvaluator: Sendable {
     var usesIncludeSelection: Bool {
         guard let selectedGroupID, let group = groupsByID[selectedGroupID] else { return false }
         return group.effect == .include
+    }
+
+    var flattenMatches: Bool {
+        guard let selectedGroup else { return false }
+        return selectedGroup.effect == .include && selectedGroup.flattenMatches
+    }
+
+    private var selectedGroup: ScanRuleGroup? {
+        guard let selectedGroupID else { return nil }
+        return groupsByID[selectedGroupID]
+    }
+
+    /// Rebuilds a rule-pruned tree so each top-level rule match becomes a tile.
+    /// For the app rule this turns the three parent folders into the actual
+    /// `.app` bundles, which is what the user wants to compare by size.
+    func flattenedRoot(_ root: DiskNode) -> DiskNode {
+        guard let group = selectedGroup, group.effect == .include, group.flattenMatches else { return root }
+        var matches: [DiskNode] = []
+        for child in root.children {
+            collectTopLevelMatches(child, group: group, into: &matches)
+        }
+        let totalSize = matches.reduce(Int64(0)) { $0 + $1.size }
+        let totalFiles = matches.reduce(0) { $0 + $1.fileCount }
+        matches.sort { lhs, rhs in
+            if lhs.size == rhs.size {
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+            return lhs.size > rhs.size
+        }
+        return DiskNode(
+            url: root.url,
+            name: group.name,
+            isDirectory: true,
+            size: totalSize,
+            fileCount: totalFiles,
+            children: matches
+        )
+    }
+
+    private func collectTopLevelMatches(_ node: DiskNode, group: ScanRuleGroup, into matched: inout [DiskNode]) {
+        if matches(group, path: node.id, visiting: []) {
+            matched.append(node)
+            return
+        }
+        guard node.isDirectory else { return }
+        for child in node.children {
+            collectTopLevelMatches(child, group: group, into: &matched)
+        }
     }
 
     func excludes(path: String) -> Bool {
@@ -257,6 +347,17 @@ struct ScanRuleEvaluator: Sendable {
         while index < normalizedPattern.endIndex {
             let character = normalizedPattern[index]
             let next = normalizedPattern.index(after: index)
+            // A trailing "/**" includes the directory itself as well as its
+            // contents, so /Applications/** matches /Applications too.
+            if character == "/", next < normalizedPattern.endIndex, normalizedPattern[next] == "*" {
+                let secondStar = normalizedPattern.index(after: next)
+                if secondStar < normalizedPattern.endIndex, normalizedPattern[secondStar] == "*",
+                   normalizedPattern.index(after: secondStar) == normalizedPattern.endIndex {
+                    expression += "(?:/.*)?"
+                    index = normalizedPattern.endIndex
+                    continue
+                }
+            }
             if character == "*" {
                 if next < normalizedPattern.endIndex, normalizedPattern[next] == "*" {
                     let afterStars = normalizedPattern.index(after: next)
