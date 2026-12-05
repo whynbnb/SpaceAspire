@@ -23,6 +23,7 @@ struct SettingsView: View {
 
     private enum SettingsTab: String, CaseIterable, Identifiable {
         case general
+        case display
         case cache
         case scanning
         case exclusions
@@ -32,6 +33,7 @@ struct SettingsView: View {
         var title: String {
             switch self {
             case .general: L("通用", "General")
+            case .display: L("显示", "Display")
             case .cache: L("缓存", "Cache")
             case .scanning: L("扫描", "Scanning")
             case .exclusions: L("排除", "Exclusions")
@@ -41,6 +43,7 @@ struct SettingsView: View {
         var systemImage: String {
             switch self {
             case .general: "gearshape"
+            case .display: "paintpalette"
             case .cache: "externaldrive"
             case .scanning: "magnifyingglass"
             case .exclusions: "nosign"
@@ -56,22 +59,46 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            tabBar
-            Divider()
-            Form {
-                switch tab {
-                case .general:
-                    generalSettings
-                case .cache:
-                    cacheSettings
-                case .scanning:
-                    scanningSettings
-                case .exclusions:
-                    exclusionSettings
+        TabView(selection: $tab) {
+            Form { generalSettings }
+                .formStyle(.grouped)
+                .tabItem {
+                    Label(SettingsTab.general.title,
+                          systemImage: SettingsTab.general.systemImage)
                 }
-            }
-            .formStyle(.grouped)
+                .tag(SettingsTab.general)
+
+            Form { displaySettings }
+                .formStyle(.grouped)
+                .tabItem {
+                    Label(SettingsTab.display.title,
+                          systemImage: SettingsTab.display.systemImage)
+                }
+                .tag(SettingsTab.display)
+
+            Form { cacheSettings }
+                .formStyle(.grouped)
+                .tabItem {
+                    Label(SettingsTab.cache.title,
+                          systemImage: SettingsTab.cache.systemImage)
+                }
+                .tag(SettingsTab.cache)
+
+            Form { scanningSettings }
+                .formStyle(.grouped)
+                .tabItem {
+                    Label(SettingsTab.scanning.title,
+                          systemImage: SettingsTab.scanning.systemImage)
+                }
+                .tag(SettingsTab.scanning)
+
+            Form { exclusionSettings }
+                .formStyle(.grouped)
+                .tabItem {
+                    Label(SettingsTab.exclusions.title,
+                          systemImage: SettingsTab.exclusions.systemImage)
+                }
+                .tag(SettingsTab.exclusions)
         }
         .frame(minWidth: 720, minHeight: 520)
         .background(SettingsWindowTitle(title: tab.title))
@@ -83,47 +110,6 @@ struct SettingsView: View {
             Text(L("删除所有已缓存的扫描结果；下次扫描需要重新读取磁盘。",
                    "Delete all cached scan results. The next scan will need to read the disk again."))
         }
-    }
-
-    private var tabBar: some View {
-        HStack(spacing: 18) {
-            ForEach(SettingsTab.allCases) { item in
-                Button {
-                    withAnimation(.easeInOut(duration: 0.16)) {
-                        tab = item
-                    }
-                } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: item.systemImage)
-                            .font(.system(size: 23, weight: .regular))
-                            .frame(height: 27)
-                        Text(item.title)
-                            .font(.system(size: 11, weight: tab == item ? .semibold : .medium))
-                    }
-                    .foregroundStyle(tab == item ? Color.accentColor : Color.secondary)
-                    .frame(width: 82, height: 68)
-                    .background {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(tab == item
-                                  ? Color(nsColor: .controlBackgroundColor)
-                                  : Color.clear)
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .strokeBorder(
-                                tab == item ? Color.primary.opacity(0.09) : Color.clear,
-                                lineWidth: 0.8
-                            )
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 10)
-        .padding(.bottom, 12)
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var selectedPalette: TreemapPalette {
@@ -210,7 +196,10 @@ struct SettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
 
+    @ViewBuilder
+    private var displaySettings: some View {
         Section(L("显示", "Display")) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(L("配色方案", "Color palette"))
