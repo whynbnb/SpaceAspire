@@ -30,26 +30,20 @@ struct MarkDetailView: View {
     var body: some View {
         Group {
             if let path {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        header(path: path)
-
-                        if exists(path) || isMarked(path) {
-                            markEditor(path: path)
-                        } else {
-                            missingInfo(path: path)
-                        }
-
-                        Spacer(minLength: 0)
-                    }
-                    .padding(16)
+                if #available(macOS 26, *) {
+                    details(for: path)
+                        .scrollEdgeEffectHidden(true, for: .top)
+                } else {
+                    details(for: path)
                 }
             } else {
                 placeholder
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background {
+            Color(nsColor: .windowBackgroundColor)
+        }
         .confirmationDialog("移除标记？", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("移除", role: .destructive) {
                 if let path {
@@ -63,6 +57,21 @@ struct MarkDetailView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("备注会一起删除，磁盘上的文件不受影响。")
+        }
+    }
+
+    private func details(for path: String) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header(path: path)
+
+                if exists(path) || isMarked(path) {
+                    markEditor(path: path)
+                } else {
+                    missingInfo(path: path)
+                }
+            }
+            .padding(16)
         }
     }
 

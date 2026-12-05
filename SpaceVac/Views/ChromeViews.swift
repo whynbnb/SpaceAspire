@@ -51,11 +51,8 @@ struct BreadcrumbBar: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .frame(minHeight: 30)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(Color(nsColor: .separatorColor).opacity(0.35))
-                .frame(height: 1)
+        .background {
+            Color(nsColor: .windowBackgroundColor)
         }
     }
 }
@@ -122,23 +119,13 @@ struct StatusBarView: View {
 struct PaneDivider: View {
     @Binding var width: CGFloat
     let range: ClosedRange<CGFloat>
-    let inverted: Bool
     let onCommit: () -> Void
 
     @State private var startWidth: CGFloat?
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .top) {
-                // The divider lives in the detail column, which starts above
-                // the native toolbar. Skip the toolbar strip so the line never
-                // cuts the header in two.
-                Rectangle()
-                    .fill(Color(nsColor: .separatorColor).opacity(0.25))
-                    .frame(width: 1)
-                    .padding(.top, max(proxy.safeAreaInsets.top, 48))
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-
+        Divider()
+            .overlay {
                 Color.clear
                     .frame(width: 9)
                     .contentShape(Rectangle())
@@ -150,13 +137,12 @@ struct PaneDivider: View {
                         }
                     }
                     .gesture(
-                        DragGesture(minimumDistance: 1)
+                        DragGesture(minimumDistance: 1, coordinateSpace: .global)
                             .onChanged { value in
                                 if startWidth == nil {
                                     startWidth = width
                                 }
-                                let translation = inverted ? -value.translation.width : value.translation.width
-                                let proposed = (startWidth ?? width) + translation
+                                let proposed = (startWidth ?? width) - value.translation.width
                                 width = min(max(proposed, range.lowerBound), range.upperBound)
                             }
                             .onEnded { _ in
@@ -165,9 +151,6 @@ struct PaneDivider: View {
                             }
                     )
             }
-            .frame(width: 1)
-        }
-        .frame(width: 1)
     }
 }
 
@@ -219,6 +202,10 @@ struct WindowFrameAccessor: NSViewRepresentable {
         func attach(_ window: NSWindow) {
             guard self.window == nil else { return }
             self.window = window
+
+            // The workspace supplies a full-width separator at its top edge.
+            // Avoid stacking the system's scroll-dependent line on top of it.
+            window.titlebarSeparatorStyle = .none
 
             restoreFrame(for: window)
             observe(window)

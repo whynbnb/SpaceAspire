@@ -16,22 +16,80 @@ struct ContentView: View {
 
     @State private var sidebarWidth: CGFloat
     @State private var inspectorWidth: CGFloat
-    @State private var inspectorCustomized: Bool
-    @State private var startResizeWidth: CGFloat?
 
     init() {
         let savedSidebar = UserDefaults.standard.double(forKey: "sidebarWidth")
         _sidebarWidth = State(initialValue: savedSidebar >= 220 ? CGFloat(savedSidebar) : 264)
 
         let savedInspector = UserDefaults.standard.double(forKey: "inspectorWidth")
-        _inspectorWidth = State(initialValue: savedInspector >= 240 ? CGFloat(savedInspector) : 0)
-        _inspectorCustomized = State(
-            initialValue: UserDefaults.standard.bool(forKey: "inspectorCustomized") || savedInspector >= 240
-        )
+        _inspectorWidth = State(initialValue: savedInspector >= 240 ? CGFloat(savedInspector) : 320)
     }
 
     private var effectivePath: String? {
         detailPath ?? explorer.current?.url.path
+    }
+
+    private var mainPane: some View {
+        VStack(spacing: 0) {
+            BreadcrumbBar(
+                nodes: explorer.breadcrumb,
+                emptyTitle: explorer.isScanning
+                    ? "正在扫描 \(PathUtils.abbreviated(explorer.scanRoot.path))…"
+                    : "没有可显示的内容"
+            ) { index in
+                explorer.jump(to: index)
+                detailPath = explorer.current?.url.path
+            }
+            .frame(maxWidth: .infinity)
+
+            Divider()
+
+            TreemapView(
+                node: explorer.current,
+                selectedID: explorer.selectedNode?.id,
+                isLoading: explorer.isScanning,
+                notes: notes,
+                onSelect: { node in
+                    detailPath = node.url.path
+                    explorer.select(node)
+                },
+                onDrill: { node in
+                    explorer.open(node)
+                },
+                onOpenInFinder: { node in
+                    NSWorkspace.shared.activateFileViewerSelecting([node.url])
+                },
+                onCopyPath: { node in
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(node.url.path, forType: .string)
+                },
+                onScanHere: { node in
+                    detailPath = nil
+                    explorer.scan(url: node.url, useCache: false)
+                },
+                onPreview: { node in
+                    if !useSystemPreview, node.url.pathExtension.lowercased() == "app" {
+                        appPreviewURL = node.url
+                    } else {
+                        quickLook.preview(node.url)
+                    }
+                }
+            )
+
+            Divider()
+            StatusBarView(explorer: explorer)
+        }
+    }
+
+    private func updateInspectorWidth(for mainWidth: CGFloat) {
+        let savedWidth = UserDefaults.standard.double(forKey: "inspectorWidth")
+        let preferredWidth = savedWidth >= 240 ? CGFloat(savedWidth) : mainWidth * 0.25
+        let range = inspectorWidthRange(for: mainWidth)
+        inspectorWidth = min(max(preferredWidth, range.lowerBound), range.upperBound)
+    }
+
+    private func inspectorWidthRange(for mainWidth: CGFloat) -> ClosedRange<CGFloat> {
+        260...max(260, min(620, mainWidth - 420))
     }
 
     var body: some View {
@@ -54,58 +112,14 @@ struct ContentView: View {
         } detail: {
             GeometryReader { geo in
                 HStack(spacing: 0) {
-                    VStack(spacing: 0) {
-                        BreadcrumbBar(
-                            nodes: explorer.breadcrumb,
-                            emptyTitle: explorer.isScanning
-                                ? "正在扫描 \(PathUtils.abbreviated(explorer.scanRoot.path))…"
-                                : "没有可显示的内容"
-                        ) { index in
-                            explorer.jump(to: index)
-                            detailPath = explorer.current?.url.path
-                        }
-                        .frame(maxWidth: .infinity)
-
-                        Divider()
-
-                        TreemapView(
-                            node: explorer.current,
-                            selectedID: explorer.selectedNode?.id,
-                            isLoading: explorer.isScanning,
-                            notes: notes,
-                            onSelect: { node in
-                                detailPath = node.url.path
-                                explorer.select(node)
-                            },
-                            onDrill: { node in
-                                explorer.open(node)
-                            },
-                            onOpenInFinder: { node in
-                                NSWorkspace.shared.activateFileViewerSelecting([node.url])
-                            },
-                            onCopyPath: { node in
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(node.url.path, forType: .string)
-                            },
-                            onScanHere: { node in
-                                detailPath = nil
-                                explorer.scan(url: node.url, useCache: false)
-                            },
-                            onPreview: { node in
-                                if !useSystemPreview, node.url.pathExtension.lowercased() == "app" {
-                                    appPreviewURL = node.url
-                                } else {
-                                    quickLook.preview(node.url)
-                                }
-                            }
-                        )
-
-                        Divider()
-                        StatusBarView(explorer: explorer)
-                    }
-                    .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+                    mainPane
+                        .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
 
                     if inspectorVisible {
+                        PaneDivider(width: $inspectorWidth, range: inspectorWidthRange(for: geo.size.width)) {
+                            UserDefaults.standard.set(Double(inspectorWidth), forKey: "inspectorWidth")
+                        }
+
                         MarkDetailView(
                             path: effectivePath,
                             notes: notes,
@@ -116,50 +130,11 @@ struct ContentView: View {
                         )
                         .id(effectivePath ?? "empty")
                         .frame(width: inspectorWidth)
-                        .background(Color(nsColor: .windowBackgroundColor))
-                        .overlay(alignment: .topLeading) {
-                            GeometryReader { proxy in
-                                ZStack {
-                                    Rectangle()
-                                        .fill(Color(nsColor: .separatorColor).opacity(0.25))
-                                        .frame(width: 1)
-                                        .padding(.top, max(proxy.safeAreaInsets.top, 60))
-                                        .frame(maxHeight: .infinity, alignment: .bottom)
-
-                                    Rectangle()
-                                        .fill(Color.clear)
-                                        .frame(width: 11)
-                                        .contentShape(Rectangle())
-                                        .onHover { inside in
-                                            if inside {
-                                                NSCursor.resizeLeftRight.push()
-                                            } else {
-                                                NSCursor.pop()
-                                            }
-                                        }
-                                        .gesture(
-                                            DragGesture(minimumDistance: 1)
-                                                .onChanged { value in
-                                                    if startResizeWidth == nil {
-                                                        startResizeWidth = inspectorWidth
-                                                    }
-                                                    let start = startResizeWidth ?? inspectorWidth
-                                                    inspectorWidth = min(
-                                                        max(start - value.translation.width, 260),
-                                                        max(300, min(620, geo.size.width - 420))
-                                                    )
-                                                }
-                                                .onEnded { _ in
-                                                    startResizeWidth = nil
-                                                    inspectorCustomized = true
-                                                    UserDefaults.standard.set(true, forKey: "inspectorCustomized")
-                                                    UserDefaults.standard.set(Double(inspectorWidth), forKey: "inspectorWidth")
-                                                }
-                                        )
-                                }
-                            }
-                        }
                     }
+                }
+                .overlay(alignment: .top) {
+                    Divider()
+                        .allowsHitTesting(false)
                 }
                 .onAppear {
                     updateInspectorWidth(for: geo.size.width)
@@ -171,11 +146,7 @@ struct ContentView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .toolbar {
-            // Keep every control in one toolbar group. The native toolbar
-            // highlights groups as a unit on hover; with separate .navigation
-            // and .primaryAction groups only one side lights up, which reads
-            // as a split header after a scan changes the content layout.
-            ToolbarItemGroup(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .navigation) {
                 Button {
                     explorer.goUp()
                     detailPath = explorer.current?.url.path
@@ -194,7 +165,9 @@ struct ContentView: View {
                 }
                 .keyboardShortcut("r", modifiers: .command)
                 .help("重新扫描 (⌘R)")
+            }
 
+            ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.18)) {
                         inspectorVisible.toggle()
@@ -268,15 +241,6 @@ struct ContentView: View {
                 onSelect: { path in select(path: path) },
                 onAdd: { chooseDirectory(forScan: false) }
             )
-        }
-    }
-
-    private func updateInspectorWidth(for mainWidth: CGFloat) {
-        let maxAllowed = max(280, min(620, mainWidth - 420))
-        if inspectorCustomized {
-            inspectorWidth = min(max(240, inspectorWidth), maxAllowed)
-        } else {
-            inspectorWidth = min(max(260, mainWidth * 0.25), maxAllowed)
         }
     }
 
