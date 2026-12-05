@@ -104,7 +104,7 @@ struct ContentView: View {
                     select(path: path)
                 },
                 onAddDirectory: {
-                    chooseDirectory(forScan: false)
+                    chooseDirectory(forScan: true)
                 }
             )
             .navigationSplitViewColumnWidth(min: 220, ideal: sidebarWidth, max: 400)
