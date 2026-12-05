@@ -55,6 +55,7 @@ enum AppSettings {
     static let languageKey = "appLanguage"
     static let themeKey = "appTheme"
     static let recursiveDisplayKey = "recursiveTreemap"
+    static let ignoredDisplayKey = "showIgnoredFolders"
 }
 
 enum AppLocalization {

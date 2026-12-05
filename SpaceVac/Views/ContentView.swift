@@ -5,6 +5,7 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var explorer = ExplorerModel()
     @StateObject private var notes = NoteStore()
+    @StateObject private var ignoredFolders = IgnoreStore()
     @State private var detailPath: String?
     @State private var quickLook = QuickLookPreviewer()
     @State private var appPreviewURL: URL?
@@ -18,6 +19,7 @@ struct ContentView: View {
     @AppStorage("inspectorVisible") private var inspectorVisible = true
     @AppStorage("useSystemPreview") private var useSystemPreview = false
     @AppStorage(AppSettings.recursiveDisplayKey) private var recursiveTreemap = true
+    @AppStorage(AppSettings.ignoredDisplayKey) private var showIgnoredFolders = true
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
     @State private var sidebarWidth: CGFloat
@@ -52,7 +54,8 @@ struct ContentView: View {
                 emptyTitle: explorer.isScanning
                     ? L("正在扫描 \(PathUtils.abbreviated(explorer.scanRoot.path))…",
                         "Scanning \(PathUtils.abbreviated(explorer.scanRoot.path))…")
-                    : L("没有可显示的内容", "Nothing to display")
+                    : L("没有可显示的内容", "Nothing to display"),
+                ignoredDisplay: $showIgnoredFolders
             ) { index in
                 explorer.jump(to: index)
                 detailPath = explorer.current?.url.path
@@ -66,6 +69,8 @@ struct ContentView: View {
                 selectedID: explorer.selectedNode?.id,
                 isLoading: explorer.isScanning,
                 recursive: recursiveDisplayEnabled,
+                applyIgnored: showIgnoredFolders,
+                ignores: ignoredFolders,
                 notes: notes,
                 onSelect: { node in
                     detailPath = node.url.path

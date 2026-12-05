@@ -9,6 +9,9 @@ struct TreemapTile: Identifiable {
     var headerHeight: CGFloat = 0
     /// True when this folder tile already contains recursively drawn children.
     var hasChildren: Bool = false
+    /// True when the folder was marked as ignored, independent of whether the
+    /// shrunken display is currently enabled.
+    var isIgnored: Bool = false
 
     var id: String { node.id }
 }
@@ -29,13 +32,15 @@ enum TreemapLayout {
     /// is laid out again inside its own bounds so children remain visible
     /// without drilling into the folder.
     static func tiles(for node: DiskNode?, in rect: CGRect, limit: Int = 160,
-                      recursive: Bool = false) -> [TreemapTile] {
+                      recursive: Bool = false, ignoredPaths: Set<String> = [],
+                      applyIgnored: Bool = true) -> [TreemapTile] {
         guard let node, node.isDirectory, rect.width > 1, rect.height > 1 else { return [] }
 
         var budget = recursive ? maximumNestedTiles : Int.max
         var result: [TreemapTile] = []
         appendTiles(of: node, in: rect, depth: 0, limit: limit,
-                    recursive: recursive, budget: &budget, result: &result)
+                    recursive: recursive, ignoredPaths: ignoredPaths,
+                    applyIgnored: applyIgnored, budget: &budget, result: &result)
         return result
     }
 
@@ -45,6 +50,8 @@ enum TreemapLayout {
         depth: Int,
         limit: Int,
         recursive: Bool,
+        ignoredPaths: Set<String>,
+        applyIgnored: Bool,
         budget: inout Int,
         result: inout [TreemapTile]
     ) {
@@ -55,11 +62,39 @@ enum TreemapLayout {
 
         let childLimit = depth == 0 ? limit : nestedChildLimit
         let visible = Array(sorted.prefix(childLimit))
-        let total = visible.reduce(CGFloat(0)) { $0 + CGFloat($1.size) }
-        guard total > 0 else { return }
+        let ignoredSet = applyIgnored ? ignoredPaths : []
+        let ignoredCount = visible.reduce(0) { $0 + (ignoredSet.contains($1.id) ? 1 : 0) }
+        let normalTotal = visible.reduce(CGFloat(0)) { partial, child in
+            ignoredSet.contains(child.id) ? partial : partial + CGFloat(child.size)
+        }
+        // All ignored items share a small fixed slice of the area, so a huge
+        // ignored folder cannot dominate its siblings. When every item is
+        // ignored, draw them as equal small tiles instead of using real sizes.
+        let ignoredWeightEach = ignoredCount > 0
+            ? (normalTotal > 0 ? normalTotal * 0.08 / CGFloat(ignoredCount) : 1)
+            : 0
+        let weighted = visible.map { child -> (node: DiskNode, weight: CGFloat) in
+            let ignored = ignoredSet.contains(child.id)
+            let weight: CGFloat
+            if ignored {
+                weight = normalTotal > 0
+                    ? min(CGFloat(child.size), max(1, ignoredWeightEach))
+                    : 1
+            } else {
+                weight = max(1, CGFloat(child.size))
+            }
+            return (child, weight)
+        }.sorted { lhs, rhs in
+            if lhs.weight == rhs.weight {
+                return lhs.node.name.localizedStandardCompare(rhs.node.name) == .orderedAscending
+            }
+            return lhs.weight > rhs.weight
+        }
+        let totalWeight = weighted.reduce(CGFloat(0)) { $0 + $1.weight }
+        guard totalWeight > 0 else { return }
 
-        var items = visible.map {
-            Item(node: $0, area: CGFloat($0.size) / total * rect.width * rect.height)
+        var items = weighted.map {
+            Item(node: $0.node, area: $0.weight / totalWeight * rect.width * rect.height)
         }
 
         var placements: [TreemapTile] = []
@@ -95,8 +130,10 @@ enum TreemapLayout {
                 width: max(0, tileRect.width - 4),
                 height: max(0, tileRect.height - proposedHeader - 4)
             )
+            let isIgnored = ignoredPaths.contains(placement.node.id)
             let canRecurse = recursive && depth < maximumDepth && budget > 0
                 && placement.node.isDirectory
+                && !(applyIgnored && isIgnored)
                 && !placement.node.visibleChildren.isEmpty
                 && proposedHeader > 0
                 && contentRect.width >= 48
@@ -107,7 +144,8 @@ enum TreemapLayout {
                 node: placement.node,
                 rect: tileRect,
                 depth: depth,
-                headerHeight: proposedHeader
+                headerHeight: proposedHeader,
+                isIgnored: isIgnored
             ))
             // Top-level tiles are already limited by `limit`. The recursion
             // budget only controls nested drawing; it must never drop a
@@ -122,6 +160,8 @@ enum TreemapLayout {
                 depth: depth + 1,
                 limit: limit,
                 recursive: recursive,
+                ignoredPaths: ignoredPaths,
+                applyIgnored: applyIgnored,
                 budget: &budget,
                 result: &result
             )
@@ -212,6 +252,8 @@ struct TreemapView: View {
     let selectedID: String?
     let isLoading: Bool
     let recursive: Bool
+    let applyIgnored: Bool
+    @ObservedObject var ignores: IgnoreStore
     @ObservedObject var notes: NoteStore
     let onSelect: (DiskNode) -> Void
     let onDrill: (DiskNode) -> Void
@@ -228,7 +270,9 @@ struct TreemapView: View {
     var body: some View {
         GeometryReader { geo in
             let rect = CGRect(origin: .zero, size: geo.size)
-            let tiles = TreemapLayout.tiles(for: node, in: rect, recursive: recursive)
+            let tiles = TreemapLayout.tiles(for: node, in: rect, recursive: recursive,
+                                            ignoredPaths: ignores.paths,
+                                            applyIgnored: applyIgnored)
             let hoveredTile = tiles.last { $0.id == hoveredID }
 
             ZStack {
@@ -384,6 +428,17 @@ struct TreemapView: View {
                     .padding(5)
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if tile.isIgnored, rect.width > 42, rect.height > 24 {
+                Image(systemName: "eye.slash")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundColor(.white.opacity(0.92))
+                    .padding(3)
+                    .background(Circle().fill(Color.black.opacity(0.30)))
+                    .padding(4)
+                    .allowsHitTesting(false)
+            }
+        }
         .frame(width: max(0, rect.width), height: max(0, rect.height))
         .position(x: rect.midX, y: rect.midY)
         .transition(.opacity)
@@ -470,6 +525,8 @@ struct TreemapView: View {
 
     @ViewBuilder
     private func contextMenu(for node: DiskNode) -> some View {
+        let ignored = ignores.contains(node.id)
+
         Button {
             onSelect(node)
             if node.isDirectory {
@@ -503,6 +560,14 @@ struct TreemapView: View {
         }
 
         if node.isDirectory {
+            Divider()
+            Button {
+                ignores.toggle(node.id)
+            } label: {
+                Label(ignored ? L("取消忽略", "Stop Ignoring") : L("忽略此文件夹", "Ignore Folder"),
+                      systemImage: ignored ? "eye" : "eye.slash")
+            }
+
             Divider()
             Button {
                 onScanHere(node)
@@ -548,6 +613,15 @@ struct TreemapView: View {
             .foregroundStyle(Color.secondary.opacity(0.95))
 
             markInfo(for: node)
+
+            if ignores.contains(node.id) {
+                Label(applyIgnored
+                      ? L("已忽略 · 缩小显示", "Ignored · Shown smaller")
+                      : L("已忽略 · 当前按实际大小显示", "Ignored · Shown at real size"),
+                      systemImage: "eye.slash")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.secondary.opacity(0.9))
+            }
 
             Text(node.isDirectory
                  ? L("点击进入并平铺 · 右键更多操作", "Click to open and tile · Right-click for more")

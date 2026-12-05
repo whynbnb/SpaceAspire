@@ -4,6 +4,7 @@ import SwiftUI
 struct BreadcrumbBar: View {
     let nodes: [DiskNode]
     let emptyTitle: String
+    @Binding var ignoredDisplay: Bool
     let onSelect: (Int) -> Void
 
     var body: some View {
@@ -47,6 +48,21 @@ struct BreadcrumbBar: View {
                         .lineLimit(1)
                 }
             }
+
+            Divider()
+                .frame(height: 14)
+                .opacity(0.7)
+
+            Toggle(isOn: $ignoredDisplay) {
+                Text(L("按忽略显示", "Show ignored"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .fixedSize()
+            .help(L("开启后，标记为忽略的文件夹会缩小显示；关闭后恢复按实际大小显示。",
+                    "When enabled, ignored folders are shown much smaller. Turn it off to display them at their real size."))
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
