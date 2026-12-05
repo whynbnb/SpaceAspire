@@ -83,9 +83,10 @@ final class ExplorerModel: ObservableObject {
         }
         let partialHandler: @Sendable (DiskNode) async -> Void = { @MainActor [weak self] partial in
             guard let self, self.scanID == id else { return }
-            // Keep the raw hierarchy during live updates; flattening arrives
-            // with the completed tree once every matching item has a size.
-            self.showTree(partial, animate: self.root != nil, flattenRuleMatches: false)
+            // Flatten live snapshots too. Matching branches that have already
+            // finished appear as top-level tiles while the rest of the disk is
+            // still scanning, instead of waiting for the final snapshot.
+            self.showTree(partial, animate: self.root != nil)
         }
 
         scanTask = Task(priority: .utility) { [weak self] in
