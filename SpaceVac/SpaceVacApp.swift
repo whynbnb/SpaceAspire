@@ -7,7 +7,8 @@ struct SpaceVacApp: App {
             AppSettings.languageKey: AppLanguage.system.rawValue,
             AppSettings.themeKey: AppTheme.system.rawValue,
             AppSettings.recursiveDisplayKey: true,
-            AppSettings.ignoredDisplayKey: true
+            AppSettings.ignoredDisplayKey: true,
+            AppSettings.paletteKey: TreemapPalette.family.rawValue
         ])
     }
 

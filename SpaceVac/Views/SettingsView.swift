@@ -7,6 +7,7 @@ struct SettingsView: View {
     @AppStorage("customExcludedPaths") private var customExclusions = ""
     @AppStorage("liveTreemap") private var liveTreemap = true
     @AppStorage(AppSettings.recursiveDisplayKey) private var recursiveTreemap = true
+    @AppStorage(AppSettings.paletteKey) private var palette = TreemapPalette.family.rawValue
     @AppStorage("useSystemPreview") private var useSystemPreview = false
     @AppStorage("cacheEnabled") private var cacheEnabled = true
     @AppStorage("cacheLifetime") private var cacheLifetime = 86400.0
@@ -125,6 +126,10 @@ struct SettingsView: View {
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
+    private var selectedPalette: TreemapPalette {
+        TreemapPalette(rawValue: palette) ?? .family
+    }
+
     @ViewBuilder
     private var generalSettings: some View {
         Section(L("语言", "Language")) {
@@ -156,6 +161,30 @@ struct SettingsView: View {
         }
 
         Section(L("显示", "Display")) {
+            Picker(L("配色方案", "Color palette"), selection: $palette) {
+                ForEach(TreemapPalette.allCases) { option in
+                    Text(option.title).tag(option.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
+            HStack(spacing: 5) {
+                ForEach(Array(selectedPalette.swatches.enumerated()), id: \.offset) { _, color in
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                        .fill(color)
+                        .frame(width: 24, height: 11)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
+                        }
+                }
+                Spacer(minLength: 8)
+            }
+            Text(selectedPalette.detail)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             Toggle(L("递归显示子项", "Show nested items recursively"), isOn: $recursiveTreemap)
             Text(L("开启后，文件夹色块内部会继续绘制子文件夹和文件；关闭后每个色块只显示当前层级。自定义分组可在规则编辑器中单独设置，不使用此全局选项。",
                    "When enabled, every folder tile draws its children inside it; when disabled, tiles show only the current level. Custom groups set this independently in the rule editor and ignore this global option."))

@@ -20,6 +20,7 @@ struct ContentView: View {
     @AppStorage("useSystemPreview") private var useSystemPreview = false
     @AppStorage(AppSettings.recursiveDisplayKey) private var recursiveTreemap = true
     @AppStorage(AppSettings.ignoredDisplayKey) private var showIgnoredFolders = true
+    @AppStorage(AppSettings.paletteKey) private var treemapPalette = TreemapPalette.family.rawValue
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
     @State private var sidebarWidth: CGFloat
@@ -70,6 +71,7 @@ struct ContentView: View {
                 isLoading: explorer.isScanning,
                 recursive: recursiveDisplayEnabled,
                 applyIgnored: showIgnoredFolders,
+                palette: TreemapPalette(rawValue: treemapPalette) ?? .family,
                 ignores: ignoredFolders,
                 notes: notes,
                 onSelect: { node in

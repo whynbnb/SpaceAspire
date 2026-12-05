@@ -12,6 +12,13 @@ struct TreemapTile: Identifiable {
     /// True when the folder was marked as ignored, independent of whether the
     /// shrunken display is currently enabled.
     var isIgnored: Bool = false
+    /// Hue family inherited from the top-level tile so nested children stay
+    /// visually grouped with their parent under the family palette.
+    var hue: Double = 0
+    /// Stable hue of this item itself, used by per-item palettes.
+    var ownHue: Double = 0
+    /// Stable per-item value used for subtle color variation.
+    var seed: Double = 0
 
     var id: String { node.id }
 }
@@ -40,7 +47,8 @@ enum TreemapLayout {
         var result: [TreemapTile] = []
         appendTiles(of: node, in: rect, depth: 0, limit: limit,
                     recursive: recursive, ignoredPaths: ignoredPaths,
-                    applyIgnored: applyIgnored, budget: &budget, result: &result)
+                    applyIgnored: applyIgnored, familyHue: nil,
+                    budget: &budget, result: &result)
         return result
     }
 
@@ -52,6 +60,7 @@ enum TreemapLayout {
         recursive: Bool,
         ignoredPaths: Set<String>,
         applyIgnored: Bool,
+        familyHue: Double?,
         budget: inout Int,
         result: inout [TreemapTile]
     ) {
@@ -140,12 +149,17 @@ enum TreemapLayout {
                 && contentRect.height >= 34
 
             let parentIndex = result.count
+            let colorSeed = TreemapColor.seed(for: placement.node.id)
+            let tileHue = familyHue ?? colorSeed.hue
             result.append(TreemapTile(
                 node: placement.node,
                 rect: tileRect,
                 depth: depth,
                 headerHeight: proposedHeader,
-                isIgnored: isIgnored
+                isIgnored: isIgnored,
+                hue: tileHue,
+                ownHue: colorSeed.hue,
+                seed: colorSeed.seed
             ))
             // Top-level tiles are already limited by `limit`. The recursion
             // budget only controls nested drawing; it must never drop a
@@ -162,6 +176,7 @@ enum TreemapLayout {
                 recursive: recursive,
                 ignoredPaths: ignoredPaths,
                 applyIgnored: applyIgnored,
+                familyHue: tileHue,
                 budget: &budget,
                 result: &result
             )
@@ -253,6 +268,7 @@ struct TreemapView: View {
     let isLoading: Bool
     let recursive: Bool
     let applyIgnored: Bool
+    let palette: TreemapPalette
     @ObservedObject var ignores: IgnoreStore
     @ObservedObject var notes: NoteStore
     let onSelect: (DiskNode) -> Void
@@ -361,7 +377,7 @@ struct TreemapView: View {
     private func tileView(_ tile: TreemapTile) -> some View {
         let rect = tile.rect.insetBy(dx: 0.75, dy: 0.75)
         let radius = min(4, min(rect.width, rect.height) * 0.16)
-        let base = color(for: tile.node)
+        let base = color(for: tile)
         let isHovered = tile.id == hoveredID
         let isSelected = tile.id == selectedID
         let nested = tile.hasChildren
@@ -507,20 +523,13 @@ struct TreemapView: View {
     }
 
     /// Stable color derived from the node path so tiles keep their color
-    /// while live updates reorder and resize them. Uses the same golden-ratio
-    /// palette as the original index-based scheme.
-    private func color(for node: DiskNode) -> Color {
-        let goldenRatio = 0.6180339887498949
-        var hash: UInt64 = 14695981039346656037
-        for byte in node.id.utf8 {
-            hash ^= UInt64(byte)
-            hash = hash &* 1099511628211
-        }
-        let slot = Double(hash % 256)
-        let hue = (0.53 + slot * goldenRatio).truncatingRemainder(dividingBy: 1)
-        let saturation = node.isDirectory ? 0.52 : 0.34
-        let brightness = node.isDirectory ? 0.74 : 0.60
-        return Color(hue: hue, saturation: saturation, brightness: brightness)
+    /// while live updates reorder and resize them. Nested tiles reuse the
+    /// top-level hue family and only vary in brightness, keeping recursive
+    /// layouts readable.
+    private func color(for tile: TreemapTile) -> Color {
+        palette.color(familyHue: tile.hue, itemHue: tile.ownHue,
+                      seed: tile.seed, depth: tile.depth,
+                      isDirectory: tile.node.isDirectory)
     }
 
     @ViewBuilder
