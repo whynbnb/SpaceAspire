@@ -85,7 +85,7 @@ xcodebuild -project SpaceVac.xcodeproj \
   build
 ```
 
-已经过 `xcodebuild` 验证，本仓库附带的 `dist/SpaceVac.app` 可直接运行；自行构建时产物位于 `build/Build/Products/Release/SpaceVac.app`。
+已经过 `xcodebuild` 验证；构建后产物位于 `build/Build/Products/Release/SpaceVac.app`，可自行复制到任意位置运行。`dist/` 为本地分发目录，不纳入 Git 跟踪。
 
 ## 数据位置
 
@@ -140,5 +140,5 @@ SpaceVac/
 │   ├── Support/
 │   └── Resources/Assets.xcassets       # App 图标
 ├── tools/make_icon.swift               # 程序化生成图标
-└── dist/SpaceVac.app                   # 已构建应用
+└── build/Build/Products/Release/SpaceVac.app  # 本地构建产物（忽略）
 ```
