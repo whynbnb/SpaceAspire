@@ -4,15 +4,13 @@
 
 [English](README.md) | **中文**
 
-![Swift](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)
-![macOS](https://img.shields.io/badge/macOS-native-black?logo=apple&logoColor=white)
-![MIT](https://img.shields.io/badge/License-MIT-green)
+![Swift](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white) ![macOS](https://img.shields.io/badge/macOS-native-black?logo=apple&logoColor=white) ![MIT](https://img.shields.io/badge/License-MIT-green)
 
 > Vibe Coding而成（DeepSeek V4.1 Flash 1017 / OpenCode）
 
 原生 macOS 磁盘空间可视化工具。用树形平铺面积图展示磁盘占用，扫描时实时更新，帮你快速定位大目录、应用数据和遗留缓存。
 
-macOS 15+ · Apple Silicon · MIT
+> **名称说明：** SpaceVac 意为“空间吸尘器”（Space + Vacuum cleaner）。当前版本只提供空间查看功能，暂不包含清理功能；如需释放空间，可手动打开 Finder 清理文件。
 
 ![SpaceVac 预览](docs/preview.png)
 

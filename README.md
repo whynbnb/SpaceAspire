@@ -4,15 +4,13 @@
 
 **English** | [中文](README.zh-CN.md)
 
-![Swift](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)
-![macOS](https://img.shields.io/badge/macOS-native-black?logo=apple&logoColor=white)
-![MIT](https://img.shields.io/badge/License-MIT-green)
+![Swift](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white) ![macOS](https://img.shields.io/badge/macOS-native-black?logo=apple&logoColor=white) ![MIT](https://img.shields.io/badge/License-MIT-green)
 
 > Built with Vibe Coding (DeepSeek V4.1 Flash 1017 / OpenCode)
 
 A native macOS disk space visualizer. SpaceVac turns your disk into a treemap, streams results while scanning, and helps you find large folders, app data, and forgotten caches.
 
-macOS 15+ · Apple Silicon · MIT
+> **About the name:** SpaceVac comes from **Space** + **Vacuum cleaner**. The current version only visualizes disk usage and does not clean files. To free up space, open Finder and remove items manually.
 
 ![SpaceVac preview](docs/preview.png)
 
