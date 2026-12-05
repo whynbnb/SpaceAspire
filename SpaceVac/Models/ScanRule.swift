@@ -51,7 +51,7 @@ struct ScanRuleCondition: Codable, Identifiable, Hashable, Sendable {
 struct ScanRuleGroup: Codable, Identifiable, Hashable, Sendable {
     var id = UUID()
     var name = L("新规则组", "New Rule Group")
-    var effect: ScanRuleEffect = .exclude
+    var effect: ScanRuleEffect = .include
     var joinOperator: ScanRuleOperator = .or
     var negated = false
     /// Shows matched items as top-level treemap tiles instead of their parent
@@ -65,7 +65,7 @@ struct ScanRuleGroup: Codable, Identifiable, Hashable, Sendable {
 
     init() {}
 
-    init(id: UUID = UUID(), name: String, effect: ScanRuleEffect = .exclude,
+    init(id: UUID = UUID(), name: String, effect: ScanRuleEffect = .include,
          joinOperator: ScanRuleOperator = .or, negated: Bool = false,
          flattenMatches: Bool = false, conditions: [ScanRuleCondition] = []) {
         self.id = id

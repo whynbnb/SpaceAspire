@@ -4,12 +4,20 @@ import SwiftUI
 struct ScanRuleEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var group: ScanRuleGroup
+    @State private var showAdvanced: Bool
     let otherGroups: [ScanRuleGroup]
     let onSave: (ScanRuleGroup) -> Void
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
+    private static let advancedKinds: [ScanRuleConditionKind] = [
+        .namePattern, .bundleIdentifierPattern, .ruleReference
+    ]
+
     init(group: ScanRuleGroup, otherGroups: [ScanRuleGroup], onSave: @escaping (ScanRuleGroup) -> Void) {
         _group = State(initialValue: group)
+        _showAdvanced = State(initialValue: group.negated
+            || group.joinOperator == .and
+            || group.conditions.contains { $0.kind != .pathPattern })
         self.otherGroups = otherGroups
         self.onSave = onSave
     }
@@ -19,7 +27,8 @@ struct ScanRuleEditor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     groupSettings
-                    conditionList
+                    pathSection
+                    advancedSection
                 }
                 .padding(20)
             }
@@ -27,8 +36,8 @@ struct ScanRuleEditor: View {
             Divider()
 
             HStack {
-                Text(L("规则组会依次匹配路径；包含规则只保留匹配项及其祖先目录。",
-                       "Rule groups match paths in order. Include rules keep only matches and their ancestor folders."))
+                Text(L("添加路径即可创建分组；高级逻辑用于组合名称、Bundle ID 或引用其他规则组。",
+                       "Adding a path is all you need for most groups. Advanced logic combines names, Bundle IDs, or other rule groups."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -43,13 +52,21 @@ struct ScanRuleEditor: View {
             }
             .padding(14)
         }
-        .frame(minWidth: 680, idealWidth: 760, minHeight: 460)
+        .frame(minWidth: 720, idealWidth: 780, minHeight: 520)
     }
 
     private var canSave: Bool {
         let hasName = !group.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let includeNeedsConditions = group.effect == .include && group.conditions.isEmpty
         return hasName && !includeNeedsConditions
+    }
+
+    private var pathConditionCount: Int {
+        group.conditions.filter { $0.kind == .pathPattern }.count
+    }
+
+    private var advancedConditionCount: Int {
+        group.conditions.filter { $0.kind != .pathPattern }.count
     }
 
     /// Shows built-in rule names in the interface language while preserving
@@ -93,8 +110,8 @@ struct ScanRuleEditor: View {
                 }
 
                 if group.effect == .exclude {
-                    Text(L("平铺匹配项仅适用于包含规则；排除规则会直接移除命中项。",
-                           "Flattening applies only to include rules; exclude rules remove matches."))
+                    Text(L("这些路径会从扫描结果中移除。",
+                           "These paths will be removed from the scan results."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,67 +122,184 @@ struct ScanRuleEditor: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-
-                LabeledContent(L("对整个规则组取反", "Negate entire group")) {
-                    Toggle(L("对整个规则组取反", "Negate entire group"), isOn: $group.negated)
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                }
             }
             .padding(6)
         }
     }
 
-    private var conditionList: some View {
+    private var pathSection: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text(L("匹配逻辑", "Match logic"))
+                HStack(spacing: 8) {
+                    Label(L("路径", "Paths"), systemImage: "folder")
                         .font(.headline)
+                    Text(L("绝对路径", "Absolute paths"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     Spacer()
-                    Picker(L("匹配逻辑", "Match logic"), selection: $group.joinOperator) {
-                        Text(L("任一（或）", "Any (OR)")).tag(ScanRuleOperator.or)
-                        Text(L("全部（且）", "All (AND)")).tag(ScanRuleOperator.and)
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .frame(width: 220)
+                    Text(L("\(pathConditionCount) 项", "\(pathConditionCount) items"))
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+
+                if pathConditionCount == 0 {
+                    Text(L("还没有添加路径。点击“添加路径…”选择文件夹、文件或应用包。",
+                           "No paths yet. Click “Add Path…” to choose a folder, file, or app bundle."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 ForEach($group.conditions) { $condition in
-                    conditionRow(condition: $condition)
-                    Divider()
+                    if condition.kind == .pathPattern {
+                        pathRow($condition)
+                    }
                 }
 
-                HStack {
+                HStack(spacing: 10) {
                     Button {
-                        group.conditions.append(ScanRuleCondition())
+                        addPaths()
                     } label: {
-                        Label(L("添加条件", "Add Condition"), systemImage: "plus")
+                        Label(L("添加路径…", "Add Path…"), systemImage: "plus")
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.borderedProminent)
 
-                    if group.conditions.isEmpty {
-                        Text(L("尚未添加条件。包含规则至少需要一个条件。",
-                               "No conditions yet. Include rules need at least one condition."))
+                    Text(L("支持一次选择多个路径。", "You can select multiple paths at once."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Spacer(minLength: 0)
+                }
+
+                Text(L("路径按绝对路径匹配；需要批量匹配时可在路径中使用 *、**、? 通配符。",
+                       "Paths match absolute locations. Use *, **, or ? in a path when you need wildcard matching."))
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(8)
+        }
+    }
+
+    private var advancedSection: some View {
+        GroupBox {
+            DisclosureGroup(isExpanded: $showAdvanced) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text(L("匹配逻辑", "Match logic"))
+                        Spacer()
+                        Picker(L("匹配逻辑", "Match logic"), selection: $group.joinOperator) {
+                            Text(L("任一（或）", "Any (OR)")).tag(ScanRuleOperator.or)
+                            Text(L("全部（且）", "All (AND)")).tag(ScanRuleOperator.and)
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .frame(width: 220)
+                    }
+
+                    Text(L("“任一”只需命中任意条件；“全部”要求同时满足所有条件和路径。",
+                           "“Any” needs one condition to match; “All” requires every condition and path to match."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    if advancedConditionCount == 0 {
+                        Text(L("尚未添加高级条件。日常使用通常只需要上面的路径。",
+                               "No advanced conditions yet. Most groups only need the paths above."))
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+
+                    ForEach($group.conditions) { $condition in
+                        if condition.kind != .pathPattern {
+                            conditionRow($condition)
+                            Divider()
+                        }
+                    }
+
+                    Menu {
+                        ForEach(Self.advancedKinds) { kind in
+                            Button(kind.title) {
+                                addAdvancedCondition(kind)
+                            }
+                        }
+                    } label: {
+                        Label(L("添加高级条件", "Add Advanced Condition"), systemImage: "plus")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+
+                    Divider()
+
+                    Toggle(L("对整个规则组取反", "Negate entire group"), isOn: $group.negated)
+                    Text(L("开启后，整组匹配结果会反转；通常不需要。",
+                           "Reverses the entire group result. This is rarely needed."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.top, 10)
+            } label: {
+                HStack(spacing: 8) {
+                    Label(L("高级匹配逻辑", "Advanced Matching"), systemImage: "slider.horizontal.3")
+                    Text(L("可选", "Optional"))
+                        .font(.caption2.weight(.medium))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.secondary.opacity(0.12)))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if advancedConditionCount > 0 {
+                        Text(L("\(advancedConditionCount) 个条件", "\(advancedConditionCount) conditions"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
             }
-            .padding(6)
+            .padding(8)
         }
     }
 
     @ViewBuilder
-    private func conditionRow(condition: Binding<ScanRuleCondition>) -> some View {
+    private func pathRow(_ condition: Binding<ScanRuleCondition>) -> some View {
+        HStack(spacing: 8) {
+            Toggle(L("非", "Not"), isOn: condition.negated)
+                .toggleStyle(.checkbox)
+                .fixedSize()
+                .help(L("取反：排除该路径而不是包含它。",
+                        "Negate: exclude this path instead of including it."))
+
+            TextField(L("/绝对路径", "/absolute/path"), text: condition.value)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 11))
+                .help(helpText(for: .pathPattern))
+
+            Button {
+                choosePath(condition)
+            } label: {
+                Image(systemName: "folder")
+            }
+            .buttonStyle(.borderless)
+            .help(L("选择路径", "Choose path"))
+
+            Button(role: .destructive) {
+                remove(condition)
+            } label: {
+                Image(systemName: "minus.circle")
+            }
+            .buttonStyle(.borderless)
+            .help(L("删除路径", "Delete path"))
+        }
+        .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private func conditionRow(_ condition: Binding<ScanRuleCondition>) -> some View {
         HStack(spacing: 10) {
             Toggle(L("非", "Not"), isOn: condition.negated)
                 .toggleStyle(.checkbox)
                 .fixedSize()
 
             Picker(L("类型", "Type"), selection: condition.kind) {
-                ForEach(ScanRuleConditionKind.allCases) { kind in
+                ForEach(Self.advancedKinds) { kind in
                     Text(kind.title).tag(kind)
                 }
             }
@@ -183,25 +317,13 @@ struct ScanRuleEditor: View {
                 .labelsHidden()
                 .pickerStyle(.menu)
             } else {
-                HStack(spacing: 6) {
-                    TextField(placeholder(for: condition.wrappedValue.kind), text: condition.value)
-                        .textFieldStyle(.roundedBorder)
-                        .help(helpText(for: condition.wrappedValue.kind))
-
-                    if condition.wrappedValue.kind == .pathPattern {
-                        Button {
-                            choosePath(condition)
-                        } label: {
-                            Image(systemName: "folder")
-                        }
-                        .buttonStyle(.borderless)
-                        .help(L("选择路径", "Choose path"))
-                    }
-                }
+                TextField(placeholder(for: condition.wrappedValue.kind), text: condition.value)
+                    .textFieldStyle(.roundedBorder)
+                    .help(helpText(for: condition.wrappedValue.kind))
             }
 
             Button(role: .destructive) {
-                group.conditions.removeAll { $0.id == condition.wrappedValue.id }
+                remove(condition)
             } label: {
                 Image(systemName: "minus.circle")
             }
@@ -217,6 +339,53 @@ struct ScanRuleEditor: View {
                 condition.wrappedValue.value = ""
             }
         }
+    }
+
+    private func addPaths() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = true
+        panel.canCreateDirectories = false
+        panel.prompt = L("添加", "Add")
+        panel.message = L("选择要包含或排除的绝对路径",
+                          "Choose absolute paths to include or exclude")
+        panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser
+
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+
+        let wasUntitled = group.name == "新规则组" || group.name == "New Rule Group"
+        for url in panel.urls {
+            let canonical = PathUtils.canonical(url.path)
+            guard !canonical.isEmpty else { continue }
+            let alreadyAdded = group.conditions.contains {
+                $0.kind == .pathPattern && PathUtils.canonical($0.value) == canonical
+            }
+            if !alreadyAdded {
+                group.conditions.append(ScanRuleCondition(kind: .pathPattern, value: canonical))
+            }
+        }
+
+        if wasUntitled, panel.urls.count == 1, let url = panel.urls.first {
+            let displayName = FileManager.default.displayName(atPath: url.path)
+            if !displayName.isEmpty {
+                group.name = displayName
+            }
+        }
+    }
+
+    private func addAdvancedCondition(_ kind: ScanRuleConditionKind) {
+        var condition = ScanRuleCondition()
+        condition.kind = kind
+        if kind == .ruleReference {
+            condition.value = otherGroups.first?.id.uuidString ?? ""
+        }
+        group.conditions.append(condition)
+        showAdvanced = true
+    }
+
+    private func remove(_ condition: Binding<ScanRuleCondition>) {
+        group.conditions.removeAll { $0.id == condition.wrappedValue.id }
     }
 
     private func choosePath(_ condition: Binding<ScanRuleCondition>) {
