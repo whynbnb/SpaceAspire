@@ -58,6 +58,7 @@ struct DiskNode: Identifiable, Hashable, Sendable, Codable {
         self.hiddenBytes = hiddenBytes
     }
 
+    @MainActor
     var sizeString: String { size.fileSizeString }
 
     /// Finder-localized name for app bundles and other localized packages.

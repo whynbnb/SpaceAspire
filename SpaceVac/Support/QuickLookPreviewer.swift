@@ -1,8 +1,9 @@
 import AppKit
-import Quartz
+@preconcurrency import Quartz
 
 /// Bridges SwiftUI to the system Quick Look preview panel (the same preview
 /// you get from pressing Space in Finder).
+@MainActor
 final class QuickLookPreviewer: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
     private var urls: [URL] = []
 
@@ -29,25 +30,25 @@ final class QuickLookPreviewer: NSObject, QLPreviewPanelDataSource, QLPreviewPan
 
     // MARK: - QLPreviewPanelDataSource
 
-    func numberOfPreviewItems(in panel: QLPreviewPanel) -> Int {
-        urls.count
+    nonisolated func numberOfPreviewItems(in panel: QLPreviewPanel) -> Int {
+        MainActor.assumeIsolated { urls.count }
     }
 
-    func previewPanel(_ panel: QLPreviewPanel, previewItemAt index: Int) -> QLPreviewItem {
-        urls[index] as QLPreviewItem
+    nonisolated func previewPanel(_ panel: QLPreviewPanel, previewItemAt index: Int) -> QLPreviewItem {
+        MainActor.assumeIsolated { urls[index] as QLPreviewItem }
     }
 
     // MARK: - QLPreviewPanelDelegate
 
-    func previewPanel(_ panel: QLPreviewPanel, handle event: NSEvent) -> Bool {
+    nonisolated func previewPanel(_ panel: QLPreviewPanel, handle event: NSEvent) -> Bool {
         false
     }
 
-    func previewPanel(_ panel: QLPreviewPanel, sourceFrameOnScreenFor item: QLPreviewItem) -> NSRect {
+    nonisolated func previewPanel(_ panel: QLPreviewPanel, sourceFrameOnScreenFor item: QLPreviewItem) -> NSRect {
         .zero
     }
 
-    func previewPanel(_ panel: QLPreviewPanel, transitionImageFor item: QLPreviewItem, contentRect: UnsafeMutablePointer<NSRect>?) -> Any {
-        NSImage()
+    nonisolated func previewPanel(_ panel: QLPreviewPanel, transitionImageFor item: QLPreviewItem, contentRect: UnsafeMutablePointer<NSRect>?) -> Any {
+        MainActor.assumeIsolated { NSImage() }
     }
 }

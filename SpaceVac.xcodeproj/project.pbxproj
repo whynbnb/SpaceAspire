@@ -20,6 +20,8 @@
 		7E072026846AF8A86D5A1408 /* ExplorerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2E40F2D1DFB85E664C59020 /* ExplorerModel.swift */; };
 		82435C0398FE9CCC1A112B49 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A62368EAE2BEE8060996E4 /* ContentView.swift */; };
 		851D321A31B2765C727F0DD3 /* ScanService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88A32175B818BAF59E9B87ED /* ScanService.swift */; };
+		8650A3AE1FA10E4B6DB9E051 /* ScanRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75F987ACF1E1B9E2FAE09683 /* ScanRule.swift */; };
+		915701D469A9C3FA5C76BC4E /* ScanRuleEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFAEAD210547D82133D89B93 /* ScanRuleEditor.swift */; };
 		9173DE69DBA11CE7DA1F79A0 /* PathUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDF657CC98ED009D6D67F5B /* PathUtils.swift */; };
 		949CA9BD6AF0AE5605396F4C /* ScanPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD079DC365DB8847B617F5AB /* ScanPolicy.swift */; };
 		A14390486C3700C26B6F759D /* MarkListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C303D3A752D0BFD2CA61BE /* MarkListView.swift */; };
@@ -28,8 +30,6 @@
 		AADE5C65DB4D01992A11CDBD /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5417B2ABB35020D07B3F8640 /* SidebarView.swift */; };
 		B836EE3281F219B026E36351 /* AppInfoPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B93A632107D7BCBF6B4A754 /* AppInfoPreview.swift */; };
 		ED36227951CECA03BF313653 /* ScanChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8CE67C5E2BEE19A3BD0B576 /* ScanChanges.swift */; };
-		E01A24D44E503B048BF5A100 /* ScanRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01A24D44E503B048BF5A101 /* ScanRule.swift */; };
-		E01A24D44E503B048BF5A102 /* ScanRuleEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E01A24D44E503B048BF5A103 /* ScanRuleEditor.swift */; };
 		F2F06E34A3B32323F121ED78 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 814C775BE69DB26BC476EB6D /* SettingsView.swift */; };
 /* End PBXBuildFile section */
 
@@ -43,6 +43,7 @@
 		45563A26794A4224420A6553 /* DiskNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskNode.swift; sourceTree = "<group>"; };
 		5417B2ABB35020D07B3F8640 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
 		6B93A632107D7BCBF6B4A754 /* AppInfoPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInfoPreview.swift; sourceTree = "<group>"; };
+		75F987ACF1E1B9E2FAE09683 /* ScanRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanRule.swift; sourceTree = "<group>"; };
 		814C775BE69DB26BC476EB6D /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		87D611AE1EB50964A3445B6F /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		88A32175B818BAF59E9B87ED /* ScanService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanService.swift; sourceTree = "<group>"; };
@@ -50,8 +51,6 @@
 		A2E40F2D1DFB85E664C59020 /* ExplorerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExplorerModel.swift; sourceTree = "<group>"; };
 		B348557701A18C24D219A226 /* QuickLookPreviewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLookPreviewer.swift; sourceTree = "<group>"; };
 		B8CE67C5E2BEE19A3BD0B576 /* ScanChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanChanges.swift; sourceTree = "<group>"; };
-		E01A24D44E503B048BF5A101 /* ScanRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanRule.swift; sourceTree = "<group>"; };
-		E01A24D44E503B048BF5A103 /* ScanRuleEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanRuleEditor.swift; sourceTree = "<group>"; };
 		C92DBD37362CC4923589B477 /* ChromeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeViews.swift; sourceTree = "<group>"; };
 		CD079DC365DB8847B617F5AB /* ScanPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanPolicy.swift; sourceTree = "<group>"; };
 		D8A716A25866BA9B5ED5F8BF /* SpaceVac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SpaceVac.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -60,6 +59,7 @@
 		F57C72C454F4E0B8979AAA43 /* MarkDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkDetailView.swift; sourceTree = "<group>"; };
 		F598630314F79A67858EC3B3 /* SpaceVacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpaceVacApp.swift; sourceTree = "<group>"; };
 		F8C9D520F4FBAFEFF648F11B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		FFAEAD210547D82133D89B93 /* ScanRuleEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanRuleEditor.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -84,7 +84,7 @@
 				A16E2A711DB747EB51B51910 /* ScanCache.swift */,
 				B8CE67C5E2BEE19A3BD0B576 /* ScanChanges.swift */,
 				CD079DC365DB8847B617F5AB /* ScanPolicy.swift */,
-				E01A24D44E503B048BF5A101 /* ScanRule.swift */,
+				75F987ACF1E1B9E2FAE09683 /* ScanRule.swift */,
 				88A32175B818BAF59E9B87ED /* ScanService.swift */,
 			);
 			path = Models;
@@ -98,8 +98,8 @@
 				31A62368EAE2BEE8060996E4 /* ContentView.swift */,
 				F57C72C454F4E0B8979AAA43 /* MarkDetailView.swift */,
 				22C303D3A752D0BFD2CA61BE /* MarkListView.swift */,
+				FFAEAD210547D82133D89B93 /* ScanRuleEditor.swift */,
 				814C775BE69DB26BC476EB6D /* SettingsView.swift */,
-				E01A24D44E503B048BF5A103 /* ScanRuleEditor.swift */,
 				5417B2ABB35020D07B3F8640 /* SidebarView.swift */,
 				2D7498B96B3CDA004BD6CC31 /* TreemapView.swift */,
 			);
@@ -228,9 +228,9 @@
 				2F0F8DEFA0B85A59330A2AD0 /* QuickLookPreviewer.swift in Sources */,
 				4C4E45D186F701463F682D24 /* ScanCache.swift in Sources */,
 				ED36227951CECA03BF313653 /* ScanChanges.swift in Sources */,
-				E01A24D44E503B048BF5A100 /* ScanRule.swift in Sources */,
-				E01A24D44E503B048BF5A102 /* ScanRuleEditor.swift in Sources */,
 				949CA9BD6AF0AE5605396F4C /* ScanPolicy.swift in Sources */,
+				8650A3AE1FA10E4B6DB9E051 /* ScanRule.swift in Sources */,
+				915701D469A9C3FA5C76BC4E /* ScanRuleEditor.swift in Sources */,
 				851D321A31B2765C727F0DD3 /* ScanService.swift in Sources */,
 				F2F06E34A3B32323F121ED78 /* SettingsView.swift in Sources */,
 				AADE5C65DB4D01992A11CDBD /* SidebarView.swift in Sources */,
@@ -261,7 +261,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.SpaceVac;
 				PRODUCT_NAME = SpaceVac;
@@ -274,6 +274,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -315,15 +316,15 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_STRICT_CONCURRENCY = minimal;
-				SWIFT_VERSION = 5.0;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Release;
 		};
@@ -331,6 +332,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -378,7 +380,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -386,8 +388,8 @@
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_STRICT_CONCURRENCY = minimal;
-				SWIFT_VERSION = 5.0;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
 		};
@@ -409,7 +411,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.SpaceVac;
 				PRODUCT_NAME = SpaceVac;

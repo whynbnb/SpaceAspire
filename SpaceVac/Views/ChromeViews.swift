@@ -181,22 +181,20 @@ struct WindowFrameAccessor: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> NSView {
-        let view = NSView(frame: .zero)
-        let coordinator = context.coordinator
-
-        DispatchQueue.main.async {
-            guard let window = view.window else { return }
-            coordinator.attach(window)
+        let view = FrameObservingView(frame: .zero)
+        view.onWindowChange = { [weak coordinator = context.coordinator] window in
+            coordinator?.attach(window)
         }
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {}
 
+    @MainActor
     final class Coordinator {
         private weak var window: NSWindow?
         private var observers: [NSObjectProtocol] = []
-        private var saveWorkItem: DispatchWorkItem?
+        private var saveTask: Task<Void, Never>?
         private let frameKey = "SpaceVacWindowFrame"
 
         func attach(_ window: NSWindow) {
@@ -210,8 +208,10 @@ struct WindowFrameAccessor: NSViewRepresentable {
             restoreFrame(for: window)
             observe(window)
 
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self, weak window] in
-                guard let self, let window else { return }
+            // Let the first layout pass finish before restoring the saved frame.
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(200))
+                guard let self, let window = self.window else { return }
                 self.restoreFrame(for: window)
             }
         }
@@ -223,28 +223,28 @@ struct WindowFrameAccessor: NSViewRepresentable {
                 object: window,
                 queue: .main
             ) { [weak self] _ in
-                self?.scheduleSave()
+                MainActor.assumeIsolated { self?.scheduleSave() }
             })
             observers.append(center.addObserver(
                 forName: NSWindow.didMoveNotification,
                 object: window,
                 queue: .main
             ) { [weak self] _ in
-                self?.scheduleSave()
+                MainActor.assumeIsolated { self?.scheduleSave() }
             })
             observers.append(center.addObserver(
                 forName: NSWindow.willCloseNotification,
                 object: window,
                 queue: .main
             ) { [weak self] _ in
-                self?.saveNow()
+                MainActor.assumeIsolated { self?.saveNow() }
             })
             observers.append(center.addObserver(
                 forName: NSApplication.willTerminateNotification,
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
-                self?.saveNow()
+                MainActor.assumeIsolated { self?.saveNow() }
             })
         }
 
@@ -266,17 +266,28 @@ struct WindowFrameAccessor: NSViewRepresentable {
         }
 
         private func scheduleSave() {
-            saveWorkItem?.cancel()
-            let work = DispatchWorkItem { [weak self] in
+            saveTask?.cancel()
+            saveTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
                 self?.saveNow()
             }
-            saveWorkItem = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
         }
 
         private func saveNow() {
             guard let window else { return }
             UserDefaults.standard.set(NSStringFromRect(window.frame), forKey: frameKey)
+        }
+    }
+}
+
+private final class FrameObservingView: NSView {
+    var onWindowChange: (@MainActor (NSWindow) -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let window {
+            onWindowChange?(window)
         }
     }
 }

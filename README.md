@@ -3,8 +3,9 @@
 SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面积图（treemap）展示磁盘占用，并可为任意目录（尤其是软件数据目录）添加颜色标记、备注和置顶。
 
 - Bundle ID：`me.whynbnb.SpaceVac`
-- 最低系统：macOS 14.0
-- 技术栈：Swift / SwiftUI / AppKit，无第三方依赖
+- 最低系统：macOS 15.0
+- 仅支持 Apple Silicon（arm64）Mac
+- 技术栈：Swift 6 / SwiftUI / AppKit，无第三方依赖
 
 ## 功能
 
@@ -80,12 +81,13 @@ open SpaceVac.xcodeproj    # 在 Xcode 中运行
 ```bash
 xcodebuild -project SpaceVac.xcodeproj \
   -scheme SpaceVac \
+  -destination 'platform=macOS,arch=arm64' \
   -configuration Release \
   -derivedDataPath build \
   build
 ```
 
-已经过 `xcodebuild` 验证；构建后产物位于 `build/Build/Products/Release/SpaceVac.app`，可自行复制到任意位置运行。`dist/` 为本地分发目录，不纳入 Git 跟踪。
+工程使用 Swift 6 语言模式并开启完整并发检查，仅编译 arm64。已经过 `xcodebuild` 验证；构建后产物位于 `build/Build/Products/Release/SpaceVac.app`，可自行复制到任意位置运行。`dist/` 为本地分发目录，不纳入 Git 跟踪。
 
 ## 数据位置
 

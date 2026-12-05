@@ -1,5 +1,6 @@
 import SwiftUI
 
+@MainActor
 private enum Formatters {
     static let bytes: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
@@ -23,11 +24,13 @@ private enum Formatters {
 }
 
 extension Int64 {
+    @MainActor
     var fileSizeString: String {
         Formatters.bytes.string(fromByteCount: self)
     }
 
     /// Fixed one-decimal size string used only by the scanning status bar.
+    @MainActor
     var scanProgressSizeString: String {
         let value = Double(self)
         let magnitude = abs(value)
