@@ -6,6 +6,9 @@ SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面�
 - 最低系统：macOS 15.0
 - 仅支持 Apple Silicon（arm64）Mac
 - 技术栈：Swift 6 / SwiftUI / AppKit，无第三方依赖
+- 当前版本：v1.0
+- 开源地址：https://github.com/whynbnb/SpaceVac
+- 许可证：MIT
 
 ## 功能
 
@@ -162,3 +165,9 @@ SpaceVac/
 ├── tools/make_icon.swift               # 程序化生成图标
 └── build/Build/Products/Release/SpaceVac.app  # 本地构建产物（忽略）
 ```
+
+## 开源与许可证
+
+- 源码地址：https://github.com/whynbnb/SpaceVac
+- 许可证：MIT，完整文本见仓库根目录的 [LICENSE](LICENSE)。
+- 关于窗口（应用菜单 → 关于 SpaceVac）会显示版本、开源地址和 MIT 许可证信息。
