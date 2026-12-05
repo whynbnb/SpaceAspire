@@ -4,6 +4,11 @@ import SwiftUI
 struct TreemapTile: Identifiable {
     let node: DiskNode
     let rect: CGRect
+    var depth: Int = 0
+    /// Height of the folder header drawn at the top inside the tile.
+    var headerHeight: CGFloat = 0
+    /// True when this folder tile already contains recursively drawn children.
+    var hasChildren: Bool = false
 
     var id: String { node.id }
 }
@@ -14,26 +19,50 @@ enum TreemapLayout {
         let area: CGFloat
     }
 
+    /// Keep nested drawing bounded so very large scans stay responsive.
+    private static let maximumDepth = 4
+    private static let nestedChildLimit = 48
+    private static let maximumNestedTiles = 600
+
     /// Squarified treemap. Items are laid out from largest to smallest and the
-    /// result fills the given rectangle.
-    static func tiles(for node: DiskNode?, in rect: CGRect, limit: Int = 160) -> [TreemapTile] {
+    /// result fills the given rectangle. With `recursive`, each directory tile
+    /// is laid out again inside its own bounds so children remain visible
+    /// without drilling into the folder.
+    static func tiles(for node: DiskNode?, in rect: CGRect, limit: Int = 160,
+                      recursive: Bool = false) -> [TreemapTile] {
         guard let node, node.isDirectory, rect.width > 1, rect.height > 1 else { return [] }
 
+        var budget = recursive ? maximumNestedTiles : Int.max
+        var result: [TreemapTile] = []
+        appendTiles(of: node, in: rect, depth: 0, limit: limit,
+                    recursive: recursive, budget: &budget, result: &result)
+        return result
+    }
+
+    private static func appendTiles(
+        of node: DiskNode,
+        in rect: CGRect,
+        depth: Int,
+        limit: Int,
+        recursive: Bool,
+        budget: inout Int,
+        result: inout [TreemapTile]
+    ) {
         let sorted = node.children
             .filter { $0.size > 0 }
             .sorted { $0.size > $1.size }
+        guard !sorted.isEmpty else { return }
 
-        guard !sorted.isEmpty else { return [] }
-
-        let visible = Array(sorted.prefix(limit))
+        let childLimit = depth == 0 ? limit : nestedChildLimit
+        let visible = Array(sorted.prefix(childLimit))
         let total = visible.reduce(CGFloat(0)) { $0 + CGFloat($1.size) }
-        guard total > 0 else { return [] }
+        guard total > 0 else { return }
 
         var items = visible.map {
             Item(node: $0, area: CGFloat($0.size) / total * rect.width * rect.height)
         }
 
-        var result: [TreemapTile] = []
+        var placements: [TreemapTile] = []
         var free = rect
         var row: [Item] = []
 
@@ -46,15 +75,70 @@ enum TreemapLayout {
                 row.append(next)
                 items.removeFirst()
             } else {
-                free = place(row: row, in: free, result: &result)
+                free = place(row: row, in: free, result: &placements)
                 row = []
             }
         }
 
         if !row.isEmpty {
-            _ = place(row: row, in: free, result: &result)
+            _ = place(row: row, in: free, result: &placements)
         }
-        return result
+
+        for placement in placements {
+            let tileRect = placement.rect
+            guard tileRect.width > 1, tileRect.height > 1 else { continue }
+
+            let proposedHeader = recursive ? headerHeight(for: placement.node, in: tileRect) : 0
+            let contentRect = CGRect(
+                x: tileRect.minX + 2,
+                y: tileRect.minY + proposedHeader + 2,
+                width: max(0, tileRect.width - 4),
+                height: max(0, tileRect.height - proposedHeader - 4)
+            )
+            let canRecurse = recursive && depth < maximumDepth && budget > 0
+                && placement.node.isDirectory
+                && !placement.node.visibleChildren.isEmpty
+                && proposedHeader > 0
+                && contentRect.width >= 48
+                && contentRect.height >= 34
+
+            let parentIndex = result.count
+            result.append(TreemapTile(
+                node: placement.node,
+                rect: tileRect,
+                depth: depth,
+                headerHeight: proposedHeader
+            ))
+            // Top-level tiles are already limited by `limit`. The recursion
+            // budget only controls nested drawing; it must never drop a
+            // sibling tile, or the treemap would be left with empty holes.
+            if depth > 0 { budget -= 1 }
+
+            guard canRecurse else { continue }
+
+            appendTiles(
+                of: placement.node,
+                in: contentRect,
+                depth: depth + 1,
+                limit: limit,
+                recursive: recursive,
+                budget: &budget,
+                result: &result
+            )
+            if result.count > parentIndex + 1 {
+                result[parentIndex].hasChildren = true
+            }
+        }
+    }
+
+    /// Folder tiles show a compact header at the top so nested children never
+    /// hide the folder's own name and size.
+    private static func headerHeight(for node: DiskNode, in rect: CGRect) -> CGFloat {
+        guard node.isDirectory, rect.width >= 54 else { return 0 }
+        if rect.height >= 90 { return 18 }
+        if rect.height >= 52 { return 15 }
+        if rect.height >= 38 { return 12 }
+        return 0
     }
 
     private static func worst(_ row: [Item], side: CGFloat) -> CGFloat {
@@ -127,6 +211,7 @@ struct TreemapView: View {
     let node: DiskNode?
     let selectedID: String?
     let isLoading: Bool
+    let recursive: Bool
     @ObservedObject var notes: NoteStore
     let onSelect: (DiskNode) -> Void
     let onDrill: (DiskNode) -> Void
@@ -143,8 +228,8 @@ struct TreemapView: View {
     var body: some View {
         GeometryReader { geo in
             let rect = CGRect(origin: .zero, size: geo.size)
-            let tiles = TreemapLayout.tiles(for: node, in: rect)
-            let hoveredTile = tiles.first { $0.id == hoveredID }
+            let tiles = TreemapLayout.tiles(for: node, in: rect, recursive: recursive)
+            let hoveredTile = tiles.last { $0.id == hoveredID }
 
             ZStack {
                 Color(nsColor: .underPageBackgroundColor)
@@ -163,7 +248,7 @@ struct TreemapView: View {
                         switch phase {
                         case .active(let location):
                             hoverPoint = location
-                            let hit = tiles.first { $0.rect.contains(location) }
+                            let hit = tiles.last { $0.rect.contains(location) }
                             hoveredID = hit?.id
                             if hit != nil { contextNode = hit?.node }
                         case .ended:
@@ -173,7 +258,7 @@ struct TreemapView: View {
                     .gesture(
                         SpatialTapGesture()
                             .onEnded { value in
-                                if let tile = tiles.first(where: { $0.rect.contains(value.location) }) {
+                                if let tile = tiles.last(where: { $0.rect.contains(value.location) }) {
                                     onSelect(tile.node)
                                     if tile.node.isDirectory {
                                         onDrill(tile.node)
@@ -235,10 +320,25 @@ struct TreemapView: View {
         let base = color(for: tile.node)
         let isHovered = tile.id == hoveredID
         let isSelected = tile.id == selectedID
+        let nested = tile.hasChildren
+        let hasHeader = tile.headerHeight > 0
 
         return ZStack {
             RoundedRectangle(cornerRadius: radius)
                 .fill(base)
+
+            if hasHeader {
+                VStack(spacing: 0) {
+                    Rectangle()
+                        .fill(Color.black.opacity(0.24))
+                        .frame(height: min(tile.headerHeight, rect.height))
+                    Rectangle()
+                        .fill(Color.white.opacity(0.10))
+                        .frame(height: 0.5)
+                    Spacer(minLength: 0)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: radius))
+            }
 
             if isHovered {
                 RoundedRectangle(cornerRadius: radius)
@@ -248,11 +348,11 @@ struct TreemapView: View {
             RoundedRectangle(cornerRadius: radius)
                 .stroke(
                     isSelected ? Color.white
-                        : (isHovered ? Color.white.opacity(0.85) : Color.black.opacity(0.22)),
-                    lineWidth: isSelected ? 2 : (isHovered ? 1.5 : 0.5)
+                        : (isHovered ? Color.white.opacity(0.85) : Color.black.opacity(nested ? 0.34 : 0.22)),
+                    lineWidth: isSelected ? 2 : (isHovered ? 1.5 : (nested ? 1.1 : 0.5))
                 )
 
-            if rect.width > 62, rect.height > 25 {
+            if !hasHeader, !nested, rect.width > 62, rect.height > 25 {
                 let fontSize: CGFloat = rect.height > 54 ? 12 : 10
                 let hasSubtitle = rect.height > 44
                 VStack(spacing: 2) {
@@ -274,12 +374,52 @@ struct TreemapView: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            markBadge(for: tile.node)
-                .padding(5)
+            if hasHeader {
+                folderHeader(for: tile, width: rect.width)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if !hasHeader {
+                markBadge(for: tile.node)
+                    .padding(5)
+            }
         }
         .frame(width: max(0, rect.width), height: max(0, rect.height))
         .position(x: rect.midX, y: rect.midY)
         .transition(.opacity)
+    }
+
+    /// Folder name and size live in a header at the top inside the tile so
+    /// recursively drawn children cannot cover them.
+    private func folderHeader(for tile: TreemapTile, width: CGFloat) -> some View {
+        let fontSize: CGFloat = tile.headerHeight >= 17 ? 11 : (tile.headerHeight >= 14 ? 10 : 9)
+        let showsSize = width > 130
+        let showsBadge = width > 70
+        let reserved: CGFloat = (showsSize ? 56 : 0) + (showsBadge ? 13 : 0)
+        return HStack(spacing: 4) {
+            Text(truncated(tile.node.displayName,
+                           width: max(CGFloat(24), width - reserved - 12),
+                           fontSize: fontSize))
+                .font(.system(size: fontSize, weight: .semibold))
+                .lineLimit(1)
+            if showsSize || showsBadge {
+                Spacer(minLength: 3)
+            }
+            if showsSize {
+                Text(tile.node.sizeString)
+                    .font(.system(size: 9, weight: .regular))
+                    .foregroundColor(.white.opacity(0.78))
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            if showsBadge {
+                markBadge(for: tile.node)
+            }
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 5)
+        .frame(width: width, height: tile.headerHeight)
+        .allowsHitTesting(false)
     }
 
     /// A filled dot means the item itself is marked. A hollow dot means the

@@ -122,6 +122,15 @@ struct ScanRuleEditor: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+
+                Divider()
+
+                Toggle(L("递归展示子项", "Show nested items recursively"), isOn: $group.recursiveDisplay)
+                Text(L("开启后，此分组的文件夹色块内部会继续绘制子项；独立于“设置 → 显示”的全局选项。",
+                       "When enabled, folder tiles in this group draw their children inside them. This is independent of the global option in Settings → Display."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(6)
         }

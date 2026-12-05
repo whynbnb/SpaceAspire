@@ -5,7 +5,8 @@ struct SpaceVacApp: App {
     init() {
         UserDefaults.standard.register(defaults: [
             AppSettings.languageKey: AppLanguage.system.rawValue,
-            AppSettings.themeKey: AppTheme.system.rawValue
+            AppSettings.themeKey: AppTheme.system.rawValue,
+            AppSettings.recursiveDisplayKey: true
         ])
     }
 

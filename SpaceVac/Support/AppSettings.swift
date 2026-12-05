@@ -54,6 +54,7 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
 enum AppSettings {
     static let languageKey = "appLanguage"
     static let themeKey = "appTheme"
+    static let recursiveDisplayKey = "recursiveTreemap"
 }
 
 enum AppLocalization {

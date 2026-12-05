@@ -57,23 +57,31 @@ struct ScanRuleGroup: Codable, Identifiable, Hashable, Sendable {
     /// Shows matched items as top-level treemap tiles instead of their parent
     /// hierarchy. For the app rule this makes every `.app` a first-level tile.
     var flattenMatches = false
+    /// Draws the children of each folder inside its tile. This is a display
+    /// preference for the selected group and deliberately does not inherit the
+    /// global setting.
+    var recursiveDisplay = true
     var conditions: [ScanRuleCondition] = []
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, effect, joinOperator, negated, flattenMatches, conditions
+        case id, name, effect, joinOperator, negated, flattenMatches, recursiveDisplay, conditions
     }
 
     init() {}
 
     init(id: UUID = UUID(), name: String, effect: ScanRuleEffect = .include,
          joinOperator: ScanRuleOperator = .or, negated: Bool = false,
-         flattenMatches: Bool = false, conditions: [ScanRuleCondition] = []) {
+         flattenMatches: Bool = false, recursiveDisplay: Bool? = nil,
+         conditions: [ScanRuleCondition] = []) {
         self.id = id
         self.name = name
         self.effect = effect
         self.joinOperator = joinOperator
         self.negated = negated
         self.flattenMatches = flattenMatches
+        // Flattened groups already show their matches as complete tiles, so
+        // they start with nested drawing off. Other groups start recursive.
+        self.recursiveDisplay = recursiveDisplay ?? !flattenMatches
         self.conditions = conditions
     }
 
@@ -84,7 +92,9 @@ struct ScanRuleGroup: Codable, Identifiable, Hashable, Sendable {
         effect = try container.decodeIfPresent(ScanRuleEffect.self, forKey: .effect) ?? .exclude
         joinOperator = try container.decodeIfPresent(ScanRuleOperator.self, forKey: .joinOperator) ?? .or
         negated = try container.decodeIfPresent(Bool.self, forKey: .negated) ?? false
-        flattenMatches = try container.decodeIfPresent(Bool.self, forKey: .flattenMatches) ?? false
+        let decodedFlatten = try container.decodeIfPresent(Bool.self, forKey: .flattenMatches) ?? false
+        flattenMatches = decodedFlatten
+        recursiveDisplay = try container.decodeIfPresent(Bool.self, forKey: .recursiveDisplay) ?? !decodedFlatten
         conditions = try container.decodeIfPresent([ScanRuleCondition].self, forKey: .conditions) ?? []
     }
 }

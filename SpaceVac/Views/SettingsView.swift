@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage("skipSensitivePaths") private var skipSensitive = true
     @AppStorage("customExcludedPaths") private var customExclusions = ""
     @AppStorage("liveTreemap") private var liveTreemap = true
+    @AppStorage(AppSettings.recursiveDisplayKey) private var recursiveTreemap = true
     @AppStorage("useSystemPreview") private var useSystemPreview = false
     @AppStorage("cacheEnabled") private var cacheEnabled = true
     @AppStorage("cacheLifetime") private var cacheLifetime = 86400.0
@@ -155,6 +156,12 @@ struct SettingsView: View {
         }
 
         Section(L("显示", "Display")) {
+            Toggle(L("递归显示子项", "Show nested items recursively"), isOn: $recursiveTreemap)
+            Text(L("开启后，文件夹色块内部会继续绘制子文件夹和文件；关闭后每个色块只显示当前层级。自定义分组可在规则编辑器中单独设置，不使用此全局选项。",
+                   "When enabled, every folder tile draws its children inside it; when disabled, tiles show only the current level. Custom groups set this independently in the rule editor and ignore this global option."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             Toggle(L("扫描时动态显示色块", "Show tiles progressively while scanning"), isOn: $liveTreemap)
             Text(L("开启后，色块会随扫描进度分批更新。有缓存时先显示上次的结果，随后平滑更新。扫描期间仍可进入目录和预览。",
                    "When enabled, tiles update in batches as the scan progresses. If a cache exists, the previous result appears first and then refreshes smoothly. You can still browse and preview while scanning."))

@@ -17,6 +17,7 @@ struct ContentView: View {
 
     @AppStorage("inspectorVisible") private var inspectorVisible = true
     @AppStorage("useSystemPreview") private var useSystemPreview = false
+    @AppStorage(AppSettings.recursiveDisplayKey) private var recursiveTreemap = true
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
     @State private var sidebarWidth: CGFloat
@@ -32,6 +33,16 @@ struct ContentView: View {
 
     private var effectivePath: String? {
         detailPath ?? explorer.current?.url.path
+    }
+
+    /// A selected custom group always uses its own nesting preference instead
+    /// of the global display setting.
+    private var recursiveDisplayEnabled: Bool {
+        if let selectedRuleID,
+           let group = ruleGroups.first(where: { $0.id == selectedRuleID }) {
+            return group.recursiveDisplay
+        }
+        return recursiveTreemap
     }
 
     private var mainPane: some View {
@@ -54,6 +65,7 @@ struct ContentView: View {
                 node: explorer.current,
                 selectedID: explorer.selectedNode?.id,
                 isLoading: explorer.isScanning,
+                recursive: recursiveDisplayEnabled,
                 notes: notes,
                 onSelect: { node in
                     detailPath = node.url.path
