@@ -14,12 +14,15 @@ struct ScanPolicy: Sendable {
     let excludedPaths: Set<String>
     private let customExcludedPaths: Set<String>
     private let explicitlyIncludedRoot: String?
+    let ruleEvaluator: ScanRuleEvaluator
     private let exclusionsByParent: [String: Set<String>]
 
-    init(excludedPaths: Set<String>, customExcludedPaths: Set<String> = [], explicitlyIncludedRoot: String? = nil) {
+    init(excludedPaths: Set<String>, customExcludedPaths: Set<String> = [], explicitlyIncludedRoot: String? = nil,
+         ruleEvaluator: ScanRuleEvaluator = ScanRuleEvaluator(groups: [])) {
         self.excludedPaths = excludedPaths
         self.customExcludedPaths = customExcludedPaths
         self.explicitlyIncludedRoot = explicitlyIncludedRoot
+        self.ruleEvaluator = ruleEvaluator
         self.exclusionsByParent = excludedPaths.reduce(into: [:]) { parents, path in
             let path = path as NSString
             parents[path.deletingLastPathComponent, default: []].insert(path.lastPathComponent)
@@ -33,10 +36,20 @@ struct ScanPolicy: Sendable {
     /// `com.apple.Music.MusicCacheExtension` are covered automatically.
     func contains(_ url: URL) -> Bool {
         let path = url.path
-        if Self.isDescendantOfAny(path, in: excludedPaths) { return true }
-        if !isExplicitlyIncluded(path), Self.isAppleMediaPath(path) { return true }
+        if Self.isDescendantOfAny(path, in: Self.alwaysExcluded) { return true }
+        if Self.isDescendantOfAny(path, in: customExcludedPaths) { return true }
+        if ruleEvaluator.excludes(path: path, isDirectory: true) { return true }
+        if ruleEvaluator.usesIncludeSelection, ruleEvaluator.includes(path: path, isDirectory: true) {
+            return false
+        }
+        let ruleDecision = ruleEvaluator.decision(path: path)
+        if ruleDecision != .include {
+            if Self.isDescendantOfAny(path, in: excludedPaths) { return true }
+            if !isExplicitlyIncluded(path), Self.isAppleMediaPath(path) { return true }
+        }
 
         if let alternate = Self.alternatePath(path) {
+            if ruleDecision == .include { return false }
             return Self.isDescendantOfAny(alternate, in: excludedPaths)
                 || (!isExplicitlyIncluded(alternate) && Self.isAppleMediaPath(alternate))
         }
@@ -52,10 +65,31 @@ struct ScanPolicy: Sendable {
         let excluded: Set<String>
         let mediaPrefixes: [String]
         let allowsMediaEntries: Bool
+        let parentPath: String
+        let ruleEvaluator: ScanRuleEvaluator
+        let customExcludedPaths: Set<String>
 
-        func excludes(_ name: String) -> Bool {
-            excluded.contains(name) || (!allowsMediaEntries && ScanPolicy.isMediaService(name))
+        private func path(for name: String) -> String {
+            parentPath == "/" ? "/" + name : parentPath + "/" + name
+        }
+
+        func excludes(_ name: String, isDirectory: Bool) -> Bool {
+            let path = path(for: name)
+            if ScanPolicy.isDescendantOfAny(path, in: ScanPolicy.alwaysExcluded) { return true }
+            if ScanPolicy.isDescendantOfAny(path, in: customExcludedPaths) { return true }
+            if ruleEvaluator.excludes(path: path, isDirectory: isDirectory) { return true }
+            if ruleEvaluator.usesIncludeSelection, ruleEvaluator.includes(path: path, isDirectory: isDirectory) {
+                return false
+            }
+            let decision = ruleEvaluator.decision(path: path)
+            if decision == .include { return false }
+            return excluded.contains(name) || (!allowsMediaEntries && ScanPolicy.isMediaService(name))
                 || mediaPrefixes.contains { name.hasPrefix($0) }
+        }
+
+        func includes(_ name: String, isDirectory: Bool) -> Bool {
+            let path = path(for: name)
+            return ruleEvaluator.includes(path: path, isDirectory: isDirectory)
         }
     }
 
@@ -66,7 +100,8 @@ struct ScanPolicy: Sendable {
         if let alternate = Self.alternatePath(path) { names.formUnion(exclusionsByParent[alternate] ?? []) }
         return ChildFilter(excluded: names,
                            mediaPrefixes: isExplicitlyIncluded(path) ? [] : Self.homeMediaByParent[path] ?? [],
-                           allowsMediaEntries: isExplicitlyIncluded(path))
+                           allowsMediaEntries: isExplicitlyIncluded(path), parentPath: path,
+                           ruleEvaluator: ruleEvaluator, customExcludedPaths: customExcludedPaths)
     }
 
     private static func alternatePath(_ path: String) -> String? {
@@ -114,7 +149,7 @@ struct ScanPolicy: Sendable {
         }
     }
 
-    private static func isDescendantOfAny(_ path: String, in excluded: Set<String>) -> Bool {
+    fileprivate static func isDescendantOfAny(_ path: String, in excluded: Set<String>) -> Bool {
         if excluded.contains(path) { return true }
         for root in excluded {
             if path.hasPrefix(root + "/") { return true }
@@ -128,7 +163,7 @@ struct ScanPolicy: Sendable {
         var paths = excludedPaths
         paths.subtract(Self.sensitivePaths)
         return ScanPolicy(excludedPaths: paths, customExcludedPaths: customExcludedPaths,
-                          explicitlyIncludedRoot: explicitlyIncludedRoot)
+                          explicitlyIncludedRoot: explicitlyIncludedRoot, ruleEvaluator: ruleEvaluator)
     }
 
     /// Allows an explicitly selected TCC-protected folder to be scanned while
@@ -143,7 +178,7 @@ struct ScanPolicy: Sendable {
         var paths = excludedPaths.subtracting(selectedProtectedPaths)
         paths.formUnion(customExcludedPaths)
         return ScanPolicy(excludedPaths: paths, customExcludedPaths: customExcludedPaths,
-                          explicitlyIncludedRoot: selectedPath)
+                          explicitlyIncludedRoot: selectedPath, ruleEvaluator: ruleEvaluator)
     }
 
     /// Always skipped to avoid duplicates or filesystem loops.
@@ -220,6 +255,9 @@ struct ScanPolicy: Sendable {
         let customPaths = Set(custom.map(PathUtils.canonical))
         excluded.formUnion(customPaths)
 
-        return ScanPolicy(excludedPaths: excluded, customExcludedPaths: customPaths)
+        let groups = ScanRuleStore.groups
+        return ScanPolicy(excludedPaths: excluded, customExcludedPaths: customPaths,
+                          ruleEvaluator: ScanRuleEvaluator(groups: groups,
+                                                           selectedGroupID: ScanRuleStore.selectedGroupID))
     }
 }

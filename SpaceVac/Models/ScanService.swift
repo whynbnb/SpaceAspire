@@ -63,11 +63,13 @@ enum DiskScanner {
         for entry in entries {
             if Task.isCancelled { return nil }
             let name = entry.lastPathComponent
-            if rootExcluded || rootFilter.excludes(name) { continue }
+            if rootExcluded { continue }
             guard let values = try? entry.resourceValues(forKeys: shared.entryKeys) else {
                 shared.retryDirectory("")
                 continue
             }
+            if rootFilter.excludes(name, isDirectory: values.isDirectory == true) { continue }
+            if !rootFilter.includes(name, isDirectory: values.isDirectory == true) { continue }
             if values.isSymbolicLink == true { continue }
             let isDirectory = values.isDirectory == true
             if !isDirectory, shared.shouldRecheck(values) { rootHasHardLinks = true }
@@ -360,11 +362,12 @@ enum DiskScanner {
         for (index, entry) in entries.enumerated() {
             if index.isMultiple(of: 128), shared.isCancelled { return nil }
             let childName = entry.lastPathComponent
-            if filter.excludes(childName) { continue }
             guard let values = try? entry.resourceValues(forKeys: shared.entryKeys) else {
                 shared.retryDirectory(path)
                 continue
             }
+            if filter.excludes(childName, isDirectory: values.isDirectory == true) { continue }
+            if !filter.includes(childName, isDirectory: values.isDirectory == true) { continue }
             if values.isSymbolicLink == true { continue }
 
             if values.isDirectory == true {

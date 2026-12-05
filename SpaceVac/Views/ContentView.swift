@@ -10,6 +10,10 @@ struct ContentView: View {
     @State private var appPreviewURL: URL?
     @State private var showMarks = false
     @State private var showMoreMenu = false
+    @State private var ruleGroups = ScanRuleStore.groups
+    @State private var selectedRuleID = ScanRuleStore.selectedGroupID
+    @State private var editingRule: ScanRuleGroup?
+    @State private var pendingDeleteRule: ScanRuleGroup?
 
     @AppStorage("inspectorVisible") private var inspectorVisible = true
     @AppStorage("useSystemPreview") private var useSystemPreview = false
@@ -64,6 +68,7 @@ struct ContentView: View {
                     NSPasteboard.general.setString(node.url.path, forType: .string)
                 },
                 onScanHere: { node in
+                    clearRuleSelection()
                     detailPath = nil
                     explorer.scan(url: node.url, useCache: false)
                 },
@@ -97,6 +102,7 @@ struct ContentView: View {
             SidebarView(
                 explorer: explorer,
                 onScan: { url in
+                    clearRuleSelection()
                     detailPath = nil
                     explorer.scan(url: url, useCache: false)
                 },
@@ -105,7 +111,13 @@ struct ContentView: View {
                 },
                 onAddDirectory: {
                     chooseDirectory(forScan: true)
-                }
+                },
+                ruleGroups: ruleGroups,
+                selectedRuleID: selectedRuleID,
+                onAddRule: { editingRule = ScanRuleGroup() },
+                onEditRule: { editingRule = $0 },
+                onDeleteRule: { pendingDeleteRule = $0 },
+                onSelectRule: selectRule
             )
             .navigationSplitViewColumnWidth(min: 220, ideal: sidebarWidth, max: 400)
             .background(WidthSaver(key: "sidebarWidth"))
@@ -124,6 +136,7 @@ struct ContentView: View {
                             path: effectivePath,
                             notes: notes,
                             onScanHere: { url in
+                                clearRuleSelection()
                                 detailPath = nil
                                 explorer.scan(url: url, useCache: false)
                             }
@@ -206,10 +219,16 @@ struct ContentView: View {
         .background(WindowFrameAccessor())
         .task {
             if explorer.root == nil && !explorer.isScanning {
-                explorer.scan()
+                if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
+                    explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: false)
+                } else {
+                    explorer.scan()
+                }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .spaceVacRescanRequested)) { note in
+            ruleGroups = ScanRuleStore.groups
+            selectedRuleID = ScanRuleStore.selectedGroupID
             if note.userInfo?["includeSensitive"] as? Bool == true {
                 explorer.scan(policy: ScanPolicy.current.includingSensitive(), useCache: false)
             } else {
@@ -242,11 +261,82 @@ struct ContentView: View {
                 onAdd: { chooseDirectory(forScan: false) }
             )
         }
+        .confirmationDialog(
+            "删除规则组？",
+            isPresented: Binding(
+                get: { pendingDeleteRule != nil },
+                set: { if !$0 { pendingDeleteRule = nil } }
+            ),
+            presenting: pendingDeleteRule
+        ) { group in
+            Button("删除", role: .destructive) {
+                deleteRule(group)
+                pendingDeleteRule = nil
+            }
+            Button("取消", role: .cancel) { pendingDeleteRule = nil }
+        } message: { group in
+            Text("“\(group.name)”及其条件将被永久删除。")
+        }
+        .sheet(item: $editingRule) { group in
+            ScanRuleEditor(group: group, otherGroups: ruleGroups.filter { $0.id != group.id }) { updated in
+                var groups = ruleGroups
+                let isNew = !groups.contains { $0.id == updated.id }
+                if let index = groups.firstIndex(where: { $0.id == updated.id }) {
+                    groups[index] = updated
+                } else {
+                    groups.append(updated)
+                }
+                ruleGroups = groups
+                ScanRuleStore.save(groups)
+                if isNew {
+                    selectedRuleID = updated.id
+                    ScanRuleStore.selectedGroupID = updated.id
+                }
+                rescanForRules()
+            }
+        }
     }
 
     private func select(path: String) {
         detailPath = path
         explorer.navigateIfAvailable(path: path)
+    }
+
+    private func clearRuleSelection() {
+        selectedRuleID = nil
+        ScanRuleStore.selectedGroupID = nil
+    }
+
+    private func deleteRule(_ group: ScanRuleGroup) {
+        var groups = ruleGroups
+        groups.removeAll { $0.id == group.id }
+        ruleGroups = groups
+        ScanRuleStore.save(groups)
+        if selectedRuleID == group.id {
+            clearRuleSelection()
+            detailPath = nil
+            explorer.scan(url: FileManager.default.homeDirectoryForCurrentUser, useCache: false)
+        } else {
+            rescanForRules()
+        }
+    }
+
+    private func selectRule(_ group: ScanRuleGroup) {
+        selectedRuleID = group.id
+        ScanRuleStore.selectedGroupID = group.id
+        detailPath = nil
+        // Rules describe a view over the whole disk, so selecting one starts
+        // from the volume root and lets the include/exclude conditions prune.
+        explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: false)
+    }
+
+    private func rescanForRules() {
+        detailPath = nil
+        if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
+            explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: false)
+        } else {
+            explorer.scan(useCache: false)
+        }
     }
 
     private func chooseDirectory(forScan: Bool) {
@@ -262,6 +352,7 @@ struct ContentView: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
         if forScan {
+            clearRuleSelection()
             detailPath = nil
             explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url), useCache: false)
         } else {
