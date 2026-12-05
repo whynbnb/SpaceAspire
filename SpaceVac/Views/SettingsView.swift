@@ -26,7 +26,7 @@ struct SettingsView: View {
         Form {
             Section("显示") {
                 Toggle("扫描时动态显示色块", isOn: $liveTreemap)
-                Text("开启后，扫描过程中会逐步显示已完成的目录色块；期间可随时点击、进入目录或预览，不会中断扫描。")
+                Text("开启后，色块会随扫描进度分批更新。有缓存时先显示上次的结果，随后平滑更新。扫描期间仍可进入目录和预览。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -38,7 +38,7 @@ struct SettingsView: View {
 
             Section("缓存") {
                 Toggle("启动时先显示缓存结果", isOn: $cacheEnabled)
-                Text("每次完整扫描后保存快照。下次启动或切换目录时立即显示缓存，同时在后台重新扫描；完成后自动刷新缓存。")
+                Text("启动时先显示上次的快照，同时在后台重新扫描。只有完整扫描完成后才会更新缓存。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 

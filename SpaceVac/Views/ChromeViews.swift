@@ -69,7 +69,7 @@ struct StatusBarView: View {
                     .monospacedDigit()
                     .fixedSize()
                 if explorer.isShowingCachedData {
-                    Text(explorer.isCacheExpired ? "· 缓存已过期" : "· 来自缓存")
+                    Text(explorer.isCacheExpired ? "· 正在刷新过期缓存" : "· 正在刷新缓存")
                         .foregroundStyle(explorer.isCacheExpired ? Color.orange : Color.secondary)
                         .fixedSize()
                 }

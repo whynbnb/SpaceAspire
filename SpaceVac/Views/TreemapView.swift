@@ -268,7 +268,7 @@ struct TreemapView: View {
                 // Keep text at its ideal size; scaling/animating a text layer
                 // rasterizes it and makes glyphs look blurry mid-animation.
                 .fixedSize()
-                .animation(nil, value: tile.rect)
+                .transaction { $0.animation = nil }
             }
         }
         .overlay(alignment: .topLeading) {
@@ -278,10 +278,6 @@ struct TreemapView: View {
         .frame(width: max(0, rect.width), height: max(0, rect.height))
         .position(x: rect.midX, y: rect.midY)
         .transition(.opacity)
-        .animation(
-            .spring(response: 0.42, dampingFraction: 0.82, blendDuration: 0.15),
-            value: tile.rect
-        )
     }
 
     /// A filled dot means the item itself is marked. A hollow dot means the

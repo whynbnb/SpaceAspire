@@ -11,8 +11,7 @@ final class ExplorerModel: ObservableObject {
     @Published private(set) var scannedFiles = 0
     @Published private(set) var scannedBytes: Int64 = 0
     @Published private(set) var lastScanDuration: TimeInterval = 0
-    /// True while the tree on screen came from the disk cache. A fresh scan
-    /// keeps running behind it and replaces the tree when it completes.
+    /// True until the displayed snapshot has been fully refreshed.
     @Published private(set) var isShowingCachedData = false
     @Published private(set) var cacheCreatedAt: Date?
     @Published private(set) var isCacheExpired = false
@@ -20,7 +19,6 @@ final class ExplorerModel: ObservableObject {
 
     private var scanTask: Task<Void, Never>?
     private var scanID = UUID()
-    private var isLoadingCache = false
 
     private static let lastRootKey = "lastScanRootPath"
 
@@ -67,91 +65,91 @@ final class ExplorerModel: ObservableObject {
         isCacheExpired = false
         errorMessage = nil
 
-        // Decode the last completed scan off the main thread and put it on
-        // screen before any partial result arrives. The live scan continues
-        // in parallel and takes over when it finishes.
-        isLoadingCache = useCache && ScanCache.isEnabled
-        if isLoadingCache {
-            Task.detached(priority: .utility) { [weak self] in
-                let cached = ScanCache.load(root: target, policy: effectivePolicy)
-                await MainActor.run {
-                    guard let self, self.scanID == id else { return }
-                    self.isLoadingCache = false
-                    guard let cached, self.isScanning, self.root == nil else { return }
-                    self.root = cached.node
-                    self.selectedNode = cached.node
+        let loadCache = useCache && ScanCache.isEnabled
+        let defaults = UserDefaults.standard
+        let live = defaults.object(forKey: "liveTreemap") == nil || defaults.bool(forKey: "liveTreemap")
+
+        let progressHandler: @Sendable (ScanProgress) -> Void = { [weak self] progress in
+            Task { @MainActor in
+                guard let self, self.scanID == id, self.isScanning,
+                      progress.files > self.scannedFiles else { return }
+                self.scannedFiles = progress.files
+                self.scannedBytes = progress.bytes
+            }
+        }
+        let partialHandler: @Sendable (DiskNode) async -> Void = { @MainActor [weak self] partial in
+            guard let self, self.scanID == id else { return }
+            self.showTree(partial, animate: self.root != nil)
+        }
+
+        scanTask = Task(priority: .utility) { [weak self] in
+            // Put the previous snapshot on screen before applying any live batches.
+            var cachedRoot: DiskNode?
+            if loadCache {
+                let cached = await Task.detached(priority: .utility) {
+                    ScanCache.load(root: target, policy: effectivePolicy)
+                }.value
+                guard let self, self.scanID == id, !Task.isCancelled else { return }
+                if let cached {
+                    cachedRoot = cached.node
+                    self.showTree(cached.node, animate: false)
                     self.isShowingCachedData = true
                     self.cacheCreatedAt = cached.createdAt
                     self.isCacheExpired = cached.expired
                 }
             }
-        }
 
-        let startedAt = Date()
-        let live = UserDefaults.standard.object(forKey: "liveTreemap") as? Bool ?? true
-
-        let progressHandler: (ScanProgress) -> Void = { progress in
-            Task { @MainActor [weak self] in
-                guard let self, self.scanID == id, self.isScanning else { return }
-                self.scannedFiles = progress.files
-                self.scannedBytes = progress.bytes
-            }
-        }
-        let partialHandler: ((DiskNode) -> Void)? = live ? { partial in
-            // Live tiles arrive on a background task; hop to MainActor and
-            // only replace the root. Never touch stack/selectedNode so the
-            // user can drill into a folder or preview while scanning.
-            Task { @MainActor [weak self] in
-                guard let self, self.scanID == id, self.isScanning else { return }
-                // Keep the cached tree stable while the refresh runs; a shallow
-                // partial tree would replace a full cached result with a flash.
-                guard !self.isLoadingCache, !self.isShowingCachedData else { return }
-                self.root = partial
-                if self.selectedNode == nil {
-                    self.selectedNode = partial
-                }
-            }
-        } : nil
-
-        scanTask = Task { [weak self] in
+            let startedAt = Date()
             let node = await DiskScanner.scan(
                 root: target,
                 policy: effectivePolicy,
+                cachedRoot: live ? cachedRoot : nil,
                 progress: progressHandler,
-                onPartial: partialHandler
+                onPartial: live ? partialHandler : nil
             )
 
-            guard let self, self.scanID == id else { return }
-            self.isLoadingCache = false
+            guard let self, self.scanID == id, !Task.isCancelled else { return }
             self.isScanning = false
             if let node {
-                self.root = node
+                self.showTree(node, animate: live && self.root != nil)
                 self.isShowingCachedData = false
                 self.isCacheExpired = false
                 self.cacheCreatedAt = nil
-                if !self.stack.isEmpty, let deepest = self.stack.last {
-                    // Re-resolve the user's drill-down path in the final tree
-                    // so interaction during live updates is preserved.
-                    if let hit = Self.find(path: PathUtils.canonical(deepest.url.path), in: node, trail: []) {
-                        self.stack = hit.trail
-                        self.selectedNode = hit.node
-                    } else {
-                        self.stack = []
-                        self.selectedNode = node
-                    }
-                } else {
-                    self.stack = []
-                    self.selectedNode = node
-                }
                 self.lastScanDuration = Date().timeIntervalSince(startedAt)
 
                 // A complete scan is the only source that refreshes the cache.
                 Task.detached(priority: .utility) {
                     ScanCache.save(node: node, root: target, policy: effectivePolicy)
                 }
-            } else if !Task.isCancelled {
+            } else {
                 self.errorMessage = "无法读取 \(target.path)。请检查目录权限后重试。"
             }
+        }
+    }
+
+    private func showTree(_ node: DiskNode, animate: Bool) {
+        // Keep the same drill-down path as its contents refresh. If a folder
+        // was removed, fall back to its nearest surviving ancestor.
+        var refreshedStack: [DiskNode] = []
+        var current = node
+        for folder in stack {
+            let folderPath = PathUtils.canonical(folder.id)
+            guard let fresh = current.children.first(where: {
+                $0.isDirectory && PathUtils.canonical($0.id) == folderPath
+            }) else { break }
+            refreshedStack.append(fresh)
+            current = fresh
+        }
+
+        let selectedPath = selectedNode.map { PathUtils.canonical($0.id) }
+        let selection = selectedPath.flatMap { path in
+            current.children.first { PathUtils.canonical($0.id) == path }
+        } ?? current
+        let animation = animate ? Animation.spring(response: 0.42, dampingFraction: 0.82, blendDuration: 0.15) : nil
+        withAnimation(animation) {
+            root = node
+            if !stack.isEmpty { stack = refreshedStack }
+            selectedNode = selection
         }
     }
 
@@ -160,9 +158,7 @@ final class ExplorerModel: ObservableObject {
         scanTask = nil
         scanID = UUID()
         isScanning = false
-        isLoadingCache = false
-        // If a cached tree is on screen, leave it in place so the user can
-        // keep browsing instead of dropping back to an empty view.
+        // Keep the partially refreshed snapshot available for browsing.
         guard !isShowingCachedData else { return }
         root = nil
         stack = []

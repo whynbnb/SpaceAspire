@@ -2,9 +2,8 @@ import CryptoKit
 import Foundation
 
 /// Persistent treemap snapshot cache. A completed scan is written once, then
-/// loaded immediately on the next launch (or when switching scan roots) so the
-/// user sees the previous result at once while a fresh scan runs in the
-/// background and replaces the cache when it finishes.
+/// loaded on the next launch while a fresh scan runs in the background and
+/// replaces the snapshot when it finishes.
 ///
 /// The snapshot uses a compact binary layout instead of JSON: child nodes store
 /// only their file name and are re-attached to the cached root path on decode.
@@ -24,7 +23,8 @@ enum ScanCache {
     }
 
     static var isEnabled: Bool {
-        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
+        let defaults = UserDefaults.standard
+        return defaults.object(forKey: enabledKey) == nil || defaults.bool(forKey: enabledKey)
     }
 
     /// 0 means the cache never expires.
@@ -154,7 +154,10 @@ enum ScanCache {
               let hiddenBits = reader.varint(),
               let childCount = reader.varint() else { return nil }
 
-        let nodeURL = isRoot ? url : url.appendingPathComponent(name)
+        let isDirectory = flags & 1 != 0
+        // The snapshot already stores the type. Avoid probing the filesystem
+        // for every path just to decide whether its URL needs a trailing slash.
+        let nodeURL = isRoot ? url : url.appendingPathComponent(name, isDirectory: isDirectory)
         var children: [DiskNode] = []
         children.reserveCapacity(Int(min(childCount, 16_384)))
         for _ in 0..<childCount {
@@ -166,7 +169,7 @@ enum ScanCache {
             url: nodeURL,
             name: name,
             displayName: displayName ?? name,
-            isDirectory: flags & 1 != 0,
+            isDirectory: isDirectory,
             size: Int64(bitPattern: sizeBits),
             fileCount: Int(fileCount),
             children: children,
