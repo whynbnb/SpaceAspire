@@ -24,7 +24,7 @@ SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面�
 - 扫描过程实时显示文件数、已扫描字节，可随时取消；⌘R 重新扫描。
 - 设置中可开启“扫描时动态显示色块”（默认开启）：已完成的目录会在扫描过程中逐步出现；期间可随时点击、进入目录、快速预览或在 Finder 中打开，这些操作不会中断扫描。
 - 设置中可开启“递归显示子项”（默认开启）：文件夹色块内部会继续绘制子文件夹和文件，最多递归 4 层，并受色块尺寸与总量限制；文件夹顶部显示名称、大小和标记状态，子项不会再遮挡文件夹自身信息。关闭后每个色块只显示当前层级。自定义分组在规则编辑器中独立设置，不使用此全局开关。
-- 设置中提供多种配色方案：默认的“同系分层”让子项沿用父文件夹色相并逐层变暗，递归展开时最清晰；“彩虹”为每项独立配色；“柔和”使用低饱和柔和色；“单色”使用中性明暗层次。
+- 设置中提供九种配色方案：默认的“同系分层”让子项沿用父文件夹色相并逐层变暗，递归展开时最清晰；“彩虹”为每项独立配色；“柔和”使用低饱和柔和色；“单色”使用中性明暗层次；另有“暖阳”“冷调”“日落”“霓虹”“大地”五种风格化配色。
 - 动态显示会先呈现每个顶层目录的真实自身大小，并在扫描时按每个已读文件实时累加，大目录会立即出现并持续增长；完成后平滑替换为完整子树大小。
 
 ### 2. 标记与备注
@@ -109,7 +109,7 @@ xcodebuild -project SpaceVac.xcodeproj \
 | 主题 | `UserDefaults`，key `appTheme`（`system` / `light` / `dark`） |
 | 动态色块开关 | `UserDefaults`，key `liveTreemap`（默认开启） |
 | 递归显示子项 | `UserDefaults`，key `recursiveTreemap`（默认开启；自定义分组使用各自设置） |
-| 配色方案 | `UserDefaults`，key `treemapPalette`（`family` / `rainbow` / `soft` / `mono`，默认 `family`） |
+| 配色方案 | `UserDefaults`，key `treemapPalette`（`family` / `rainbow` / `soft` / `mono` / `warm` / `cool` / `sunset` / `neon` / `earth`，默认 `family`） |
 | 忽略项显示开关 | `UserDefaults`，key `showIgnoredFolders`（默认开启） |
 | 已忽略的文件夹 | `UserDefaults`，key `ignoredFolderPaths`（绝对路径数组） |
 | 预览方式 | `UserDefaults`，key `useSystemPreview`（默认关闭，使用应用内预览） |

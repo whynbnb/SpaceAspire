@@ -130,6 +130,57 @@ struct SettingsView: View {
         TreemapPalette(rawValue: palette) ?? .family
     }
 
+    private func paletteCard(_ option: TreemapPalette) -> some View {
+        let selected = palette == option.rawValue
+        return Button {
+            palette = option.rawValue
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 3) {
+                    ForEach(Array(option.swatches.enumerated()), id: \.offset) { _, color in
+                        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                            .fill(color)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 16)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                    .strokeBorder(Color.black.opacity(0.10), lineWidth: 0.4)
+                            }
+                    }
+                }
+                HStack(spacing: 4) {
+                    Text(option.title)
+                        .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
+            }
+            .padding(7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(selected
+                          ? Color.accentColor.opacity(0.12)
+                          : Color.primary.opacity(0.04))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(
+                        selected ? Color.accentColor.opacity(0.75)
+                            : Color.primary.opacity(0.08),
+                        lineWidth: selected ? 1.3 : 0.6
+                    )
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
     @ViewBuilder
     private var generalSettings: some View {
         Section(L("语言", "Language")) {
@@ -161,26 +212,22 @@ struct SettingsView: View {
         }
 
         Section(L("显示", "Display")) {
-            Picker(L("配色方案", "Color palette"), selection: $palette) {
-                ForEach(TreemapPalette.allCases) { option in
-                    Text(option.title).tag(option.rawValue)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L("配色方案", "Color palette"))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
 
-            HStack(spacing: 5) {
-                ForEach(Array(selectedPalette.swatches.enumerated()), id: \.offset) { _, color in
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                        .fill(color)
-                        .frame(width: 24, height: 11)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
-                        }
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 8),
+                              GridItem(.flexible(), spacing: 8)],
+                    spacing: 8
+                ) {
+                    ForEach(TreemapPalette.allCases) { option in
+                        paletteCard(option)
+                    }
                 }
-                Spacer(minLength: 8)
             }
+
             Text(selectedPalette.detail)
                 .font(.caption)
                 .foregroundStyle(.secondary)
