@@ -38,7 +38,7 @@ struct SettingsView: View {
 
             Section("缓存") {
                 Toggle("启动时先显示缓存结果", isOn: $cacheEnabled)
-                Text("启动时先显示上次的快照，同时在后台重新扫描。只有完整扫描完成后才会更新缓存。")
+                Text("启动时先显示上次的快照。有可靠的本地磁盘变更记录时，后台只重扫变化的目录；否则执行全量扫描。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 

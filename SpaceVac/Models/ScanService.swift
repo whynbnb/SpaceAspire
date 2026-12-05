@@ -5,6 +5,12 @@ struct ScanProgress: Sendable {
     let bytes: Int64
 }
 
+struct ScanResult: Sendable {
+    let node: DiskNode
+    let retryPaths: Set<String>
+    let hardLinkPaths: Set<String>
+}
+
 /// Recursive disk scanner. Directory sizes always include every byte on disk,
 /// while individual file nodes below `fileNodeThreshold` are pruned to keep
 /// the tree (and the treemap) responsive on huge folders.
@@ -18,10 +24,7 @@ enum DiskScanner {
 
     private static let entryKeys: Set<URLResourceKey> = [
         .isDirectoryKey,
-        .isSymbolicLinkKey
-    ]
-
-    private static let sizeKeys: Set<URLResourceKey> = [
+        .isSymbolicLinkKey,
         .totalFileAllocatedSizeKey
     ]
 
@@ -34,27 +37,47 @@ enum DiskScanner {
         root: URL,
         policy: ScanPolicy,
         cachedRoot: DiskNode? = nil,
+        changes: ScanChanges? = nil,
+        trackHardLinks: Bool = false,
         progress: @escaping @Sendable (ScanProgress) -> Void,
         onPartial: (@Sendable (DiskNode) async -> Void)? = nil
-    ) async -> DiskNode? {
+    ) async -> ScanResult? {
+        if let cachedRoot, changes?.isEmpty == true, !Task.isCancelled {
+            return ScanResult(node: cachedRoot, retryPaths: [], hardLinkPaths: [])
+        }
         let rootURL = root.standardizedFileURL
         let rootName = displayName(for: rootURL)
-        let shared = SharedState(progress: progress)
+        let shared = SharedState(trackHardLinks: trackHardLinks, progress: progress)
+        let rootFilter = policy.children(of: rootURL.path)
+        let rootExcluded = policy.contains(rootURL)
 
         guard let entries = try? FileManager.default.contentsOfDirectory(
             at: rootURL,
-            includingPropertiesForKeys: Array(entryKeys),
+            includingPropertiesForKeys: Array(shared.entryKeys),
             options: []
         ) else { return nil }
 
         var slots: [DiskNode] = []
         slots.reserveCapacity(entries.count)
+        var rootHasHardLinks = false
         for entry in entries {
             if Task.isCancelled { return nil }
-            if !policy.contains(entry), let node = shallowNode(for: entry) {
-                slots.append(node)
+            let name = entry.lastPathComponent
+            if rootExcluded || rootFilter.excludes(name) { continue }
+            guard let values = try? entry.resourceValues(forKeys: shared.entryKeys) else {
+                shared.retryDirectory("")
+                continue
             }
+            if values.isSymbolicLink == true { continue }
+            let isDirectory = values.isDirectory == true
+            if !isDirectory, shared.shouldRecheck(values) { rootHasHardLinks = true }
+            let size = isDirectory ? 0 : Int64(values.totalFileAllocatedSize ?? 0)
+            slots.append(DiskNode(url: entry, name: name, isDirectory: isDirectory, size: size,
+                                  fileCount: isDirectory ? 0 : 1))
         }
+        if rootHasHardLinks { shared.recordHardLinks(in: "") }
+        let directFiles = slots.filter { !$0.isDirectory }
+        shared.add(files: directFiles.count, bytes: directFiles.reduce(0) { $0 + $1.size }, slot: -1)
         let cachedDirectories = cachedRoot?.children.reduce(into: [String: DiskNode]()) { directories, node in
             if node.isDirectory { directories[node.name] = node }
         } ?? [:]
@@ -68,22 +91,36 @@ enum DiskScanner {
 
         let results = await withTaskCancellationHandler {
             await withTaskGroup(of: ScanEvent.self) { group in
+                let rescanAll = changes?.needsFullWalk("") == true
                 @Sendable func scanEntry(_ url: URL, at index: Int) async -> ScanEvent {
                     await withCheckedContinuation { continuation in
                         // Synchronous filesystem calls and recursive walks must
                         // not occupy the executor that publishes refresh batches.
                         DispatchQueue.global(qos: .utility).async {
-                            let node = scanNode(url: url, policy: policy, shared: shared, slot: index)
+                            let cached = baselines[index]
+                            let node = scanDirectory(url: url, name: cached.name, path: cached.name,
+                                                     policy: policy, cached: cached, changes: rescanAll ? nil : changes,
+                                                     shared: shared, slot: index)
                             continuation.resume(returning: .entry(index, node))
                         }
                     }
                 }
 
-                let workerCount = min(slots.count, max(2, min(8, ProcessInfo.processInfo.activeProcessorCount - 1)))
-                // Start directory walks first, so sizes begin to accumulate even
-                // when the root contains a long list of ordinary files.
-                let workOrder = slots.indices.filter { slots[$0].isDirectory }
-                    + slots.indices.filter { !slots[$0].isDirectory }
+                var completed: [Int: DiskNode] = [:]
+                let workOrder = slots.indices.filter { index in
+                    let entry = slots[index]
+                    if entry.isDirectory {
+                        if !rescanAll, let changes, !changes.affects(entry.name),
+                           let cached = cachedDirectories[entry.name] {
+                            completed[index] = cached
+                            return false
+                        }
+                        return true
+                    }
+                    completed[index] = entry
+                    return false
+                }
+                let workerCount = min(workOrder.count, max(2, min(8, ProcessInfo.processInfo.activeProcessorCount - 1)))
                 var pending = workOrder.makeIterator()
                 for index in workOrder.prefix(workerCount) {
                     let url = slots[index].url
@@ -93,8 +130,7 @@ enum DiskScanner {
 
                 // One consumer publishes snapshots in order, at most once
                 // per batch, even when several directories finish together.
-                var remaining = slots.count
-                var completed: [Int: DiskNode] = [:]
+                var remaining = workOrder.count
                 if onPartial != nil, remaining > 0 {
                     group.addTask { await refreshTick() }
                 }
@@ -146,28 +182,13 @@ enum DiskScanner {
         }
 
         if Task.isCancelled { return nil }
-        return buildRoot(url: rootURL, name: rootName, from: results)
+        return ScanResult(node: buildRoot(url: rootURL, name: rootName, from: results), retryPaths: shared.retryPaths,
+                          hardLinkPaths: shared.hardLinkPaths)
     }
 
     private static func refreshTick() async -> ScanEvent {
         try? await Task.sleep(for: .milliseconds(500))
         return .refresh
-    }
-
-    /// A node built only from the entry's own attributes — no subtree walk.
-    private static func shallowNode(for url: URL) -> DiskNode? {
-        guard let values = try? url.resourceValues(forKeys: entryKeys),
-              values.isSymbolicLink != true else { return nil }
-        let isDir = values.isDirectory == true
-        let size = isDir ? 0 : allocatedSize(for: url)
-        return DiskNode(
-            url: url,
-            name: displayName(for: url),
-            isDirectory: isDir,
-            size: size,
-            fileCount: isDir ? 0 : 1,
-            children: []
-        )
     }
 
     private static func partialRoot(
@@ -224,6 +245,8 @@ enum DiskScanner {
     /// Shared, lock-protected counters, progress reporting, and per-slot
     /// running byte totals for live tree updates.
     private final class SharedState: @unchecked Sendable {
+        let entryKeys: Set<URLResourceKey>
+        private let trackHardLinks: Bool
         private let lock = NSLock()
         private let progress: @Sendable (ScanProgress) -> Void
         private var files = 0
@@ -231,9 +254,17 @@ enum DiskScanner {
         private var lastEmit = Date()
         private var cancelledFlag = false
         private var running: [Int: Int64] = [:]
+        private var failedDirectories: Set<String> = []
+        private var linkedDirectories: Set<String> = []
 
-        init(progress: @escaping @Sendable (ScanProgress) -> Void) {
+        init(trackHardLinks: Bool, progress: @escaping @Sendable (ScanProgress) -> Void) {
+            self.trackHardLinks = trackHardLinks
+            self.entryKeys = trackHardLinks ? DiskScanner.entryKeys.union([.linkCountKey]) : DiskScanner.entryKeys
             self.progress = progress
+        }
+
+        func shouldRecheck(_ values: URLResourceValues) -> Bool {
+            trackHardLinks && values.linkCount != 1
         }
 
         var isCancelled: Bool {
@@ -269,87 +300,114 @@ enum DiskScanner {
             defer { lock.unlock() }
             return running
         }
+
+        func retryDirectory(_ path: String) {
+            lock.lock()
+            failedDirectories.insert(path)
+            lock.unlock()
+        }
+
+        var retryPaths: Set<String> {
+            lock.lock()
+            defer { lock.unlock() }
+            return failedDirectories
+        }
+
+        func recordHardLinks(in path: String) {
+            lock.lock()
+            linkedDirectories.insert(path)
+            lock.unlock()
+        }
+
+        var hardLinkPaths: Set<String> {
+            lock.lock()
+            defer { lock.unlock() }
+            return linkedDirectories
+        }
     }
 
-    private static func scanNode(
+    private static func scanDirectory(
         url: URL,
+        name: String,
+        path: String,
         policy: ScanPolicy,
+        cached: DiskNode?,
+        changes: ScanChanges?,
         shared: SharedState,
         slot: Int
     ) -> DiskNode? {
         if shared.isCancelled { return nil }
-        if policy.contains(url) { return nil }
-
-        guard let values = try? url.resourceValues(forKeys: entryKeys) else { return nil }
-        if values.isSymbolicLink == true { return nil }
-
-        let name = displayName(for: url)
-
-        if values.isDirectory == true {
-            let entries = (try? FileManager.default.contentsOfDirectory(
-                at: url,
-                includingPropertiesForKeys: Array(entryKeys),
-                options: []
-            )) ?? []
-
-            var children: [DiskNode] = []
-            children.reserveCapacity(entries.count)
-            var totalSize: Int64 = 0
-            var totalFiles = 0
-
-            for entry in entries {
-                if shared.isCancelled { return nil }
-                guard let child = scanNode(
-                    url: entry,
-                    policy: policy,
-                    shared: shared,
-                    slot: slot
-                ) else { continue }
-                totalSize += child.size
-                totalFiles += child.fileCount
-
-                if child.isDirectory {
-                    children.append(child)
-                } else if child.size >= fileNodeThreshold {
-                    children.append(child)
-                }
-            }
-
-            children.sort { lhs, rhs in
-                if lhs.size == rhs.size {
-                    return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
-                }
-                return lhs.size > rhs.size
-            }
-
-            let childBytes = children.reduce(Int64(0)) { $0 + $1.size }
-            return DiskNode(
-                url: url,
-                name: name,
-                isDirectory: true,
-                size: totalSize,
-                fileCount: totalFiles,
-                children: children,
-                hiddenBytes: max(0, totalSize - childBytes)
-            )
-        } else {
-            let size = allocatedSize(for: url)
-            shared.add(files: 1, bytes: size, slot: slot)
-            return DiskNode(
-                url: url,
-                name: name,
-                isDirectory: false,
-                size: size,
-                fileCount: 1,
-                children: [],
-                hiddenBytes: size < fileNodeThreshold ? size : 0
-            )
+        guard let entries = try? FileManager.default.contentsOfDirectory(
+            at: url, includingPropertiesForKeys: Array(shared.entryKeys), options: []
+        ) else {
+            shared.retryDirectory(path)
+            return DiskNode(url: url, name: name, isDirectory: true, size: 0, fileCount: 0)
         }
-    }
+        let changes = changes?.needsFullWalk(path) == true ? nil : changes
+        let cachedDirectories = changes == nil ? [:] : cached?.children.reduce(into: [String: DiskNode]()) {
+            if $1.isDirectory { $0[$1.name] = $1 }
+        } ?? [:]
 
-    private static func allocatedSize(for url: URL) -> Int64 {
-        let values = try? url.resourceValues(forKeys: sizeKeys)
-        return Int64(values?.totalFileAllocatedSize ?? 0)
+        let filter = policy.children(of: url.path)
+        var children: [DiskNode] = []
+        var childBytes: Int64 = 0
+        var totalSize: Int64 = 0
+        var totalFiles = 0
+        var pendingFiles = 0
+        var pendingBytes: Int64 = 0
+        var hasHardLinks = false
+
+        for (index, entry) in entries.enumerated() {
+            if index.isMultiple(of: 128), shared.isCancelled { return nil }
+            let childName = entry.lastPathComponent
+            if filter.excludes(childName) { continue }
+            guard let values = try? entry.resourceValues(forKeys: shared.entryKeys) else {
+                shared.retryDirectory(path)
+                continue
+            }
+            if values.isSymbolicLink == true { continue }
+
+            if values.isDirectory == true {
+                let childPath = path + "/" + childName
+                let before = cachedDirectories[childName]
+                let child: DiskNode?
+                if let changes, !changes.affects(childPath), let before {
+                    child = before
+                } else {
+                    child = scanDirectory(url: entry, name: childName, path: childPath, policy: policy,
+                                          cached: before, changes: changes, shared: shared, slot: slot)
+                }
+                guard let child else { continue }
+                children.append(child)
+                totalFiles += child.fileCount
+                totalSize += child.size
+                childBytes += child.size
+            } else {
+                if !hasHardLinks { hasHardLinks = shared.shouldRecheck(values) }
+                let size = Int64(values.totalFileAllocatedSize ?? 0)
+                totalSize += size
+                totalFiles += 1
+                pendingFiles += 1
+                pendingBytes += size
+                if size >= fileNodeThreshold {
+                    children.append(DiskNode(url: entry, name: childName, isDirectory: false, size: size, fileCount: 1))
+                    childBytes += size
+                }
+                if pendingFiles == 128 {
+                    shared.add(files: pendingFiles, bytes: pendingBytes, slot: slot)
+                    pendingFiles = 0
+                    pendingBytes = 0
+                }
+            }
+        }
+        if pendingFiles > 0 { shared.add(files: pendingFiles, bytes: pendingBytes, slot: slot) }
+        if hasHardLinks { shared.recordHardLinks(in: path) }
+        children.sort { lhs, rhs in
+            if lhs.size == rhs.size { return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending }
+            return lhs.size > rhs.size
+        }
+        return DiskNode(url: url, name: name, isDirectory: true, size: totalSize, fileCount: totalFiles,
+                        children: children, hiddenBytes: max(0, totalSize - childBytes))
     }
 
     private static func displayName(for url: URL) -> String {

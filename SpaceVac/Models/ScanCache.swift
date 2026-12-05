@@ -14,12 +14,14 @@ enum ScanCache {
     static let lifetimeKey = "cacheLifetime"
 
     private static let magic: [UInt8] = [0x53, 0x56, 0x43, 0x54] // SVCT
-    private static let formatVersion: UInt8 = 2
+    private static let formatVersion: UInt8 = 5
+    private static let oldestReadableVersion: UInt8 = 2
 
-    struct CachedScan {
+    struct CachedScan: Sendable {
         let node: DiskNode
         let createdAt: Date
         let expired: Bool
+        let checkpoint: ScanCheckpoint?
     }
 
     static var isEnabled: Bool {
@@ -43,20 +45,49 @@ enum ScanCache {
               reader.u8() == magic[1],
               reader.u8() == magic[2],
               reader.u8() == magic[3],
-              reader.u8() == formatVersion,
+              let version = reader.u8(), (oldestReadableVersion...formatVersion).contains(version),
               let timeBits = reader.u64(),
               let storedRoot = reader.string(),
               let storedPolicy = reader.string(),
               storedRoot == path,
-              storedPolicy == policyKey(for: policy),
-              let node = decodeNode(&reader, url: root.standardizedFileURL, isRoot: true) else { return nil }
+              storedPolicy == policyKey(for: policy) else { return nil }
+
+        var checkpoint: ScanCheckpoint?
+        if version >= 3 {
+            guard let eventID = reader.u64() else { return nil }
+            if eventID > 0 {
+                guard let volume = reader.string(), let directory = reader.string(),
+                      let fullScanTime = reader.u64(), let count = reader.varint(), count <= 4096 else { return nil }
+                var retryPaths = Set<String>()
+                for _ in 0..<count {
+                    guard let retryPath = reader.string() else { return nil }
+                    retryPaths.insert(retryPath)
+                }
+                if version >= 4 {
+                    guard let count = reader.varint(), count <= 65_536 else { return nil }
+                    var hardLinkPaths = Set<String>()
+                    for _ in 0..<count {
+                        guard let hardLinkPath = reader.string() else { return nil }
+                        hardLinkPaths.insert(hardLinkPath)
+                    }
+                    // Keep older trees available for display, but establish a
+                    // fresh baseline before trusting a cursor from an older scanner.
+                    if version == formatVersion {
+                        checkpoint = ScanCheckpoint(volume: volume, directory: directory, eventID: eventID,
+                                                    fullScanAt: Date(timeIntervalSinceReferenceDate: Double(bitPattern: fullScanTime)),
+                                                    retryPaths: retryPaths, hardLinkPaths: hardLinkPaths)
+                    }
+                }
+            }
+        }
+        guard let node = decodeNode(&reader, url: root.standardizedFileURL, isRoot: true) else { return nil }
 
         let createdAt = Date(timeIntervalSinceReferenceDate: Double(bitPattern: timeBits))
         let expired = lifetime > 0 && Date().timeIntervalSince(createdAt) > lifetime
-        return CachedScan(node: node, createdAt: createdAt, expired: expired)
+        return CachedScan(node: node, createdAt: createdAt, expired: expired, checkpoint: checkpoint)
     }
 
-    static func save(node: DiskNode, root: URL, policy: ScanPolicy) {
+    static func save(node: DiskNode, root: URL, policy: ScanPolicy, checkpoint: ScanCheckpoint? = nil) {
         guard isEnabled else { return }
         let path = PathUtils.canonical(root.standardizedFileURL.path)
 
@@ -67,6 +98,16 @@ enum ScanCache {
         writer.u64(Date().timeIntervalSinceReferenceDate.bitPattern)
         writer.string(path)
         writer.string(policyKey(for: policy))
+        writer.u64(checkpoint?.eventID ?? 0)
+        if let checkpoint {
+            writer.string(checkpoint.volume)
+            writer.string(checkpoint.directory)
+            writer.u64(checkpoint.fullScanAt.timeIntervalSinceReferenceDate.bitPattern)
+            writer.varint(UInt64(checkpoint.retryPaths.count))
+            for retryPath in checkpoint.retryPaths.sorted() { writer.string(retryPath) }
+            writer.varint(UInt64(checkpoint.hardLinkPaths.count))
+            for hardLinkPath in checkpoint.hardLinkPaths.sorted() { writer.string(hardLinkPath) }
+        }
         encode(node, into: &writer)
 
         do {

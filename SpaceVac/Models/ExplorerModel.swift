@@ -8,6 +8,7 @@ final class ExplorerModel: ObservableObject {
     @Published private(set) var stack: [DiskNode] = []
     @Published private(set) var selectedNode: DiskNode?
     @Published private(set) var isScanning = false
+    @Published private(set) var isIncrementalScan = false
     @Published private(set) var scannedFiles = 0
     @Published private(set) var scannedBytes: Int64 = 0
     @Published private(set) var lastScanDuration: TimeInterval = 0
@@ -54,6 +55,7 @@ final class ExplorerModel: ObservableObject {
         let effectivePolicy = policy ?? ScanPolicy.current
 
         isScanning = true
+        isIncrementalScan = false
         root = nil
         stack = []
         selectedNode = nil
@@ -84,14 +86,13 @@ final class ExplorerModel: ObservableObject {
 
         scanTask = Task(priority: .utility) { [weak self] in
             // Put the previous snapshot on screen before applying any live batches.
-            var cachedRoot: DiskNode?
+            var cached: ScanCache.CachedScan?
             if loadCache {
-                let cached = await Task.detached(priority: .utility) {
+                cached = await Task.detached(priority: .utility) {
                     ScanCache.load(root: target, policy: effectivePolicy)
                 }.value
                 guard let self, self.scanID == id, !Task.isCancelled else { return }
                 if let cached {
-                    cachedRoot = cached.node
                     self.showTree(cached.node, animate: false)
                     self.isShowingCachedData = true
                     self.cacheCreatedAt = cached.createdAt
@@ -100,30 +101,49 @@ final class ExplorerModel: ObservableObject {
             }
 
             let startedAt = Date()
-            let node = await DiskScanner.scan(
+            let previous = cached?.expired == false ? cached?.checkpoint : nil
+            let journal = await Task.detached(priority: .utility) { () -> (ScanJournal?, ScanChanges?) in
+                guard ScanCache.isEnabled, let journal = ScanJournal(root: target, policy: effectivePolicy) else {
+                    return (nil, nil)
+                }
+                guard let previous else { return (journal, nil) }
+                let changes = await journal.changes(since: previous, root: target, policy: effectivePolicy)
+                return (journal, changes?.needsFullWalk("") == true ? nil : changes)
+            }.value
+            guard self?.scanID == id, !Task.isCancelled else { return }
+            let (cursor, changes) = journal
+            self?.isIncrementalScan = changes != nil
+            let result = await DiskScanner.scan(
                 root: target,
                 policy: effectivePolicy,
-                cachedRoot: live ? cachedRoot : nil,
+                cachedRoot: cached?.node,
+                changes: changes,
+                trackHardLinks: cursor != nil,
                 progress: progressHandler,
                 onPartial: live ? partialHandler : nil
             )
 
             guard let self, self.scanID == id, !Task.isCancelled else { return }
             self.isScanning = false
-            if let node {
-                self.showTree(node, animate: live && self.root != nil)
+            if let result {
+                self.showTree(result.node, animate: live && self.root != nil)
                 self.isShowingCachedData = false
                 self.isCacheExpired = false
                 self.cacheCreatedAt = nil
                 self.lastScanDuration = Date().timeIntervalSince(startedAt)
 
-                // A complete scan is the only source that refreshes the cache.
-                Task.detached(priority: .utility) {
-                    ScanCache.save(node: node, root: target, policy: effectivePolicy)
+                if changes?.isEmpty != true {
+                    let fullScanAt = changes == nil ? startedAt : previous?.fullScanAt ?? startedAt
+                    let checkpoint = cursor?.checkpoint(fullScanAt: fullScanAt, retryPaths: result.retryPaths,
+                                                        hardLinkPaths: result.hardLinkPaths)
+                    Task.detached(priority: .utility) {
+                        ScanCache.save(node: result.node, root: target, policy: effectivePolicy, checkpoint: checkpoint)
+                    }
                 }
             } else {
                 self.errorMessage = "无法读取 \(target.path)。请检查目录权限后重试。"
             }
+            self.isIncrementalScan = false
         }
     }
 
@@ -158,6 +178,7 @@ final class ExplorerModel: ObservableObject {
         scanTask = nil
         scanID = UUID()
         isScanning = false
+        isIncrementalScan = false
         // Keep the partially refreshed snapshot available for browsing.
         guard !isShowingCachedData else { return }
         root = nil

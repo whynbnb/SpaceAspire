@@ -27,6 +27,7 @@
 		A4C1618E419A422993364573 /* FolderMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D7BC7322427979F5BDD65C5 /* FolderMark.swift */; };
 		AADE5C65DB4D01992A11CDBD /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5417B2ABB35020D07B3F8640 /* SidebarView.swift */; };
 		B836EE3281F219B026E36351 /* AppInfoPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B93A632107D7BCBF6B4A754 /* AppInfoPreview.swift */; };
+		ED36227951CECA03BF313653 /* ScanChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8CE67C5E2BEE19A3BD0B576 /* ScanChanges.swift */; };
 		F2F06E34A3B32323F121ED78 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 814C775BE69DB26BC476EB6D /* SettingsView.swift */; };
 /* End PBXBuildFile section */
 
@@ -46,6 +47,7 @@
 		A16E2A711DB747EB51B51910 /* ScanCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanCache.swift; sourceTree = "<group>"; };
 		A2E40F2D1DFB85E664C59020 /* ExplorerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExplorerModel.swift; sourceTree = "<group>"; };
 		B348557701A18C24D219A226 /* QuickLookPreviewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLookPreviewer.swift; sourceTree = "<group>"; };
+		B8CE67C5E2BEE19A3BD0B576 /* ScanChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanChanges.swift; sourceTree = "<group>"; };
 		C92DBD37362CC4923589B477 /* ChromeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeViews.swift; sourceTree = "<group>"; };
 		CD079DC365DB8847B617F5AB /* ScanPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanPolicy.swift; sourceTree = "<group>"; };
 		D8A716A25866BA9B5ED5F8BF /* SpaceVac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SpaceVac.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -76,6 +78,7 @@
 				29F9ED99E9E6600E4BB38878 /* NoteStore.swift */,
 				2C5B962620288092E6A189A1 /* QuickLocation.swift */,
 				A16E2A711DB747EB51B51910 /* ScanCache.swift */,
+				B8CE67C5E2BEE19A3BD0B576 /* ScanChanges.swift */,
 				CD079DC365DB8847B617F5AB /* ScanPolicy.swift */,
 				88A32175B818BAF59E9B87ED /* ScanService.swift */,
 			);
@@ -218,6 +221,7 @@
 				1E84281F972D365B9EF32FF0 /* QuickLocation.swift in Sources */,
 				2F0F8DEFA0B85A59330A2AD0 /* QuickLookPreviewer.swift in Sources */,
 				4C4E45D186F701463F682D24 /* ScanCache.swift in Sources */,
+				ED36227951CECA03BF313653 /* ScanChanges.swift in Sources */,
 				949CA9BD6AF0AE5605396F4C /* ScanPolicy.swift in Sources */,
 				851D321A31B2765C727F0DD3 /* ScanService.swift in Sources */,
 				F2F06E34A3B32323F121ED78 /* SettingsView.swift in Sources */,

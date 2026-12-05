@@ -12,9 +12,14 @@ extension Notification.Name {
 
 struct ScanPolicy: Sendable {
     let excludedPaths: Set<String>
+    private let exclusionsByParent: [String: Set<String>]
 
     init(excludedPaths: Set<String>) {
         self.excludedPaths = excludedPaths
+        self.exclusionsByParent = excludedPaths.reduce(into: [:]) { parents, path in
+            let path = path as NSString
+            parents[path.deletingLastPathComponent, default: []].insert(path.lastPathComponent)
+        }
     }
 
     /// Checks a path against the exclusions, including the common macOS
@@ -27,50 +32,72 @@ struct ScanPolicy: Sendable {
         if Self.isDescendantOfAny(path, in: excludedPaths) { return true }
         if Self.isAppleMediaPath(path) { return true }
 
+        if let alternate = Self.alternatePath(path) {
+            return Self.isDescendantOfAny(alternate, in: excludedPaths) || Self.isAppleMediaPath(alternate)
+        }
+        return false
+    }
+
+    struct ChildFilter {
+        let excluded: Set<String>
+        let mediaPrefixes: [String]
+
+        func excludes(_ name: String) -> Bool {
+            excluded.contains(name) || ScanPolicy.isMediaService(name) || mediaPrefixes.contains { name.hasPrefix($0) }
+        }
+    }
+
+    /// The parent has already passed the policy. Index the exact exclusions
+    /// once per directory instead of walking the full rule list per file.
+    func children(of path: String) -> ChildFilter {
+        var names = exclusionsByParent[path] ?? []
+        if let alternate = Self.alternatePath(path) { names.formUnion(exclusionsByParent[alternate] ?? []) }
+        return ChildFilter(excluded: names, mediaPrefixes: Self.homeMediaByParent[path] ?? [])
+    }
+
+    private static func alternatePath(_ path: String) -> String? {
         let aliases: [(String, String)] = [
             ("/private/tmp/", "/tmp/"),
             ("/tmp/", "/private/tmp/"),
             ("/private/var/", "/var/"),
             ("/var/", "/private/var/")
         ]
-        for (prefix, replacement) in aliases {
-            if path.hasPrefix(prefix) {
-                let alternate = replacement + String(path.dropFirst(prefix.count))
-                if Self.isDescendantOfAny(alternate, in: excludedPaths) { return true }
-                if Self.isAppleMediaPath(alternate) { return true }
-            }
+        for (prefix, replacement) in aliases where path.hasPrefix(prefix) || path == prefix.dropLast() {
+            return String(replacement.dropLast()) + String(path.dropFirst(prefix.count - 1))
         }
-        return false
+        return nil
     }
 
     /// Apple media service paths that trigger Music/Photos TCC prompts when
     /// merely listed. Matched by component prefixes so extension suffixes
     /// such as `.MusicCacheExtension` are covered.
-    private static func isAppleMediaPath(_ path: String) -> Bool {
-        let markers = [
-            "com.apple.Music",
-            "com.apple.iTunes",
-            "com.apple.Photos",
-            "com.apple.photolibraryd",
-            "com.apple.MediaPlayback",
-            "com.apple.AMPLibraryAgent",
-            "com.apple.PhotoLibrary",
-            "com.apple.musiclibrary",
-            "com.apple.iCloudLibrary"
-        ]
-        for marker in markers where path.localizedCaseInsensitiveContains(marker) {
-            return true
-        }
-        // Media library folders under Library that map to Music/Photos TCC.
+    private static let mediaMarkers = [
+        "com.apple.Music",
+        "com.apple.iTunes",
+        "com.apple.Photos",
+        "com.apple.photolibraryd",
+        "com.apple.MediaPlayback",
+        "com.apple.AMPLibraryAgent",
+        "com.apple.PhotoLibrary",
+        "com.apple.musiclibrary",
+        "com.apple.iCloudLibrary"
+    ]
+
+    private static func isMediaService(_ path: String) -> Bool {
+        path.localizedCaseInsensitiveContains("com.apple.")
+            && mediaMarkers.contains { path.localizedCaseInsensitiveContains($0) }
+    }
+
+    private static let homeMediaByParent: [String: [String]] = {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let sensitiveFolders = [
-            "\(home)/Library/Application Support/Music",
-            "\(home)/Library/Application Support/Photos",
-            "\(home)/Library/Music",
-            "\(home)/Music"
-        ]
-        for folder in sensitiveFolders where path.hasPrefix(folder) { return true }
-        return false
+        return [home: ["Music"], home + "/Library": ["Music"],
+                home + "/Library/Application Support": ["Music", "Photos"]]
+    }()
+
+    private static func isAppleMediaPath(_ path: String) -> Bool {
+        isMediaService(path) || homeMediaByParent.contains { parent, names in
+            names.contains { path.hasPrefix(parent + "/" + $0) }
+        }
     }
 
     private static func isDescendantOfAny(_ path: String, in excluded: Set<String>) -> Bool {

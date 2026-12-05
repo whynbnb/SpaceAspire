@@ -65,7 +65,7 @@ struct StatusBarView: View {
             if explorer.isScanning {
                 ProgressView()
                     .controlSize(.small)
-                Text("扫描中 · \(explorer.scannedFiles.formatted()) 个文件 · \(explorer.scannedBytes.scanProgressSizeString)")
+                Text("\(explorer.isIncrementalScan ? "增量扫描中" : "扫描中") · \(explorer.scannedFiles.formatted()) 个文件 · \(explorer.scannedBytes.scanProgressSizeString)")
                     .monospacedDigit()
                     .fixedSize()
                 if explorer.isShowingCachedData {
