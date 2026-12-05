@@ -12,10 +12,14 @@ extension Notification.Name {
 
 struct ScanPolicy: Sendable {
     let excludedPaths: Set<String>
+    private let customExcludedPaths: Set<String>
+    private let explicitlyIncludedRoot: String?
     private let exclusionsByParent: [String: Set<String>]
 
-    init(excludedPaths: Set<String>) {
+    init(excludedPaths: Set<String>, customExcludedPaths: Set<String> = [], explicitlyIncludedRoot: String? = nil) {
         self.excludedPaths = excludedPaths
+        self.customExcludedPaths = customExcludedPaths
+        self.explicitlyIncludedRoot = explicitlyIncludedRoot
         self.exclusionsByParent = excludedPaths.reduce(into: [:]) { parents, path in
             let path = path as NSString
             parents[path.deletingLastPathComponent, default: []].insert(path.lastPathComponent)
@@ -30,20 +34,28 @@ struct ScanPolicy: Sendable {
     func contains(_ url: URL) -> Bool {
         let path = url.path
         if Self.isDescendantOfAny(path, in: excludedPaths) { return true }
-        if Self.isAppleMediaPath(path) { return true }
+        if !isExplicitlyIncluded(path), Self.isAppleMediaPath(path) { return true }
 
         if let alternate = Self.alternatePath(path) {
-            return Self.isDescendantOfAny(alternate, in: excludedPaths) || Self.isAppleMediaPath(alternate)
+            return Self.isDescendantOfAny(alternate, in: excludedPaths)
+                || (!isExplicitlyIncluded(alternate) && Self.isAppleMediaPath(alternate))
         }
         return false
+    }
+
+    private func isExplicitlyIncluded(_ path: String) -> Bool {
+        guard let root = explicitlyIncludedRoot else { return false }
+        return path == root || path.hasPrefix(root + "/")
     }
 
     struct ChildFilter {
         let excluded: Set<String>
         let mediaPrefixes: [String]
+        let allowsMediaEntries: Bool
 
         func excludes(_ name: String) -> Bool {
-            excluded.contains(name) || ScanPolicy.isMediaService(name) || mediaPrefixes.contains { name.hasPrefix($0) }
+            excluded.contains(name) || (!allowsMediaEntries && ScanPolicy.isMediaService(name))
+                || mediaPrefixes.contains { name.hasPrefix($0) }
         }
     }
 
@@ -52,7 +64,9 @@ struct ScanPolicy: Sendable {
     func children(of path: String) -> ChildFilter {
         var names = exclusionsByParent[path] ?? []
         if let alternate = Self.alternatePath(path) { names.formUnion(exclusionsByParent[alternate] ?? []) }
-        return ChildFilter(excluded: names, mediaPrefixes: Self.homeMediaByParent[path] ?? [])
+        return ChildFilter(excluded: names,
+                           mediaPrefixes: isExplicitlyIncluded(path) ? [] : Self.homeMediaByParent[path] ?? [],
+                           allowsMediaEntries: isExplicitlyIncluded(path))
     }
 
     private static func alternatePath(_ path: String) -> String? {
@@ -113,7 +127,23 @@ struct ScanPolicy: Sendable {
     func includingSensitive() -> ScanPolicy {
         var paths = excludedPaths
         paths.subtract(Self.sensitivePaths)
-        return ScanPolicy(excludedPaths: paths)
+        return ScanPolicy(excludedPaths: paths, customExcludedPaths: customExcludedPaths,
+                          explicitlyIncludedRoot: explicitlyIncludedRoot)
+    }
+
+    /// Allows an explicitly selected TCC-protected folder to be scanned while
+    /// keeping the default exclusions for all other roots.
+    func includingSelectedRoot(_ root: URL) -> ScanPolicy {
+        let selectedPath = PathUtils.canonical(root.path)
+        let selectedProtectedPaths = Self.protectedPaths().filter { protectedPath in
+            let protectedPath = PathUtils.canonical(protectedPath)
+            return selectedPath == protectedPath || selectedPath.hasPrefix(protectedPath + "/")
+        }
+        guard !selectedProtectedPaths.isEmpty else { return self }
+        var paths = excludedPaths.subtracting(selectedProtectedPaths)
+        paths.formUnion(customExcludedPaths)
+        return ScanPolicy(excludedPaths: paths, customExcludedPaths: customExcludedPaths,
+                          explicitlyIncludedRoot: selectedPath)
     }
 
     /// Always skipped to avoid duplicates or filesystem loops.
@@ -187,10 +217,9 @@ struct ScanPolicy: Sendable {
         if skipSensitive {
             excluded.formUnion(sensitivePaths)
         }
-        for path in custom {
-            excluded.insert(PathUtils.canonical(path))
-        }
+        let customPaths = Set(custom.map(PathUtils.canonical))
+        excluded.formUnion(customPaths)
 
-        return ScanPolicy(excludedPaths: excluded)
+        return ScanPolicy(excludedPaths: excluded, customExcludedPaths: customPaths)
     }
 }

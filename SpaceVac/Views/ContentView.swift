@@ -263,7 +263,7 @@ struct ContentView: View {
 
         if forScan {
             detailPath = nil
-            explorer.scan(url: url, useCache: false)
+            explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url), useCache: false)
         } else {
             select(path: url.path)
         }
