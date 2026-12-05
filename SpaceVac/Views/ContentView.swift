@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var quickLook = QuickLookPreviewer()
     @State private var appPreviewURL: URL?
     @State private var showMarks = false
+    @State private var showMoreMenu = false
 
     @AppStorage("inspectorVisible") private var inspectorVisible = true
     @AppStorage("useSystemPreview") private var useSystemPreview = false
@@ -16,6 +17,7 @@ struct ContentView: View {
     @State private var sidebarWidth: CGFloat
     @State private var inspectorWidth: CGFloat
     @State private var inspectorCustomized: Bool
+    @State private var startResizeWidth: CGFloat?
 
     init() {
         let savedSidebar = UserDefaults.standard.double(forKey: "sidebarWidth")
@@ -104,16 +106,6 @@ struct ContentView: View {
                     .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
 
                     if inspectorVisible {
-                        PaneDivider(
-                            width: $inspectorWidth,
-                            range: 260...max(300, min(620, geo.size.width - 420)),
-                            inverted: true
-                        ) {
-                            inspectorCustomized = true
-                            UserDefaults.standard.set(true, forKey: "inspectorCustomized")
-                            UserDefaults.standard.set(Double(inspectorWidth), forKey: "inspectorWidth")
-                        }
-
                         MarkDetailView(
                             path: effectivePath,
                             notes: notes,
@@ -125,6 +117,48 @@ struct ContentView: View {
                         .id(effectivePath ?? "empty")
                         .frame(width: inspectorWidth)
                         .background(Color(nsColor: .windowBackgroundColor))
+                        .overlay(alignment: .topLeading) {
+                            GeometryReader { proxy in
+                                ZStack {
+                                    Rectangle()
+                                        .fill(Color(nsColor: .separatorColor).opacity(0.25))
+                                        .frame(width: 1)
+                                        .padding(.top, max(proxy.safeAreaInsets.top, 60))
+                                        .frame(maxHeight: .infinity, alignment: .bottom)
+
+                                    Rectangle()
+                                        .fill(Color.clear)
+                                        .frame(width: 11)
+                                        .contentShape(Rectangle())
+                                        .onHover { inside in
+                                            if inside {
+                                                NSCursor.resizeLeftRight.push()
+                                            } else {
+                                                NSCursor.pop()
+                                            }
+                                        }
+                                        .gesture(
+                                            DragGesture(minimumDistance: 1)
+                                                .onChanged { value in
+                                                    if startResizeWidth == nil {
+                                                        startResizeWidth = inspectorWidth
+                                                    }
+                                                    let start = startResizeWidth ?? inspectorWidth
+                                                    inspectorWidth = min(
+                                                        max(start - value.translation.width, 260),
+                                                        max(300, min(620, geo.size.width - 420))
+                                                    )
+                                                }
+                                                .onEnded { _ in
+                                                    startResizeWidth = nil
+                                                    inspectorCustomized = true
+                                                    UserDefaults.standard.set(true, forKey: "inspectorCustomized")
+                                                    UserDefaults.standard.set(Double(inspectorWidth), forKey: "inspectorWidth")
+                                                }
+                                        )
+                                }
+                            }
+                        }
                     }
                 }
                 .onAppear {
@@ -137,7 +171,11 @@ struct ContentView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
+            // Keep every control in one toolbar group. The native toolbar
+            // highlights groups as a unit on hover; with separate .navigation
+            // and .primaryAction groups only one side lights up, which reads
+            // as a split header after a scan changes the content layout.
+            ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     explorer.goUp()
                     detailPath = explorer.current?.url.path
@@ -156,9 +194,7 @@ struct ContentView: View {
                 }
                 .keyboardShortcut("r", modifiers: .command)
                 .help("重新扫描 (⌘R)")
-            }
 
-            ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.18)) {
                         inspectorVisible.toggle()
@@ -169,16 +205,29 @@ struct ContentView: View {
                 .keyboardShortcut("r", modifiers: [.command, .option])
                 .help("显示/隐藏右侧栏 (⌘⌥R)")
 
-                Menu {
-                    Button {
-                        showMarks = true
-                    } label: {
-                        Label("标记", systemImage: "bookmark")
-                    }
+                Button {
+                    showMoreMenu.toggle()
                 } label: {
-                    Label("更多", systemImage: "ellipsis.circle")
+                    Image(systemName: "ellipsis.circle")
                 }
                 .help("更多操作")
+                .popover(isPresented: $showMoreMenu, arrowEdge: .bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Button {
+                            showMoreMenu = false
+                            showMarks = true
+                        } label: {
+                            Label("标记", systemImage: "bookmark")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                    }
+                    .padding(4)
+                    .frame(minWidth: 150)
+                }
             }
         }
         .background(WindowFrameAccessor())

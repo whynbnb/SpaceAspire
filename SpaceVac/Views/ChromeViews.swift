@@ -136,7 +136,7 @@ struct PaneDivider: View {
                 Rectangle()
                     .fill(Color(nsColor: .separatorColor).opacity(0.25))
                     .frame(width: 1)
-                    .padding(.top, proxy.safeAreaInsets.top)
+                    .padding(.top, max(proxy.safeAreaInsets.top, 48))
                     .frame(maxHeight: .infinity, alignment: .bottom)
 
                 Color.clear
