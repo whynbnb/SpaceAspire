@@ -1,0 +1,82 @@
+# Development
+
+## Requirements
+
+- macOS 15.0 or later
+- Apple Silicon (arm64)
+- Xcode 16 or later with Swift 6
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+
+## Build
+
+```bash
+cd SpaceVac
+xcodegen generate
+open SpaceVac.xcodeproj
+```
+
+Command-line build:
+
+```bash
+xcodebuild -project SpaceVac.xcodeproj \
+  -scheme SpaceVac \
+  -destination 'platform=macOS,arch=arm64' \
+  -configuration Release \
+  -derivedDataPath build \
+  build
+```
+
+The app is produced at `build/Build/Products/Release/SpaceVac.app`. The project uses Swift 6 language mode with complete concurrency checking and builds only for arm64.
+
+## Project Layout
+
+```
+SpaceVac/
+├── project.yml                  # XcodeGen project definition
+├── SpaceVac/
+│   ├── SpaceVacApp.swift
+│   ├── Models/                  # scanning, cache, rules, marks, navigation
+│   ├── Views/                   # SwiftUI interface
+│   ├── Support/                 # settings, themes, palettes, path helpers
+│   └── Resources/Assets.xcassets
+├── docs/                        # screenshots and documentation
+├── tools/make_icon.swift        # programmatic icon generator
+└── LICENSE
+```
+
+## Data Locations
+
+| Content | Location |
+| --- | --- |
+| Marks and notes | `~/Library/Application Support/SpaceVac/marks.json` |
+| Scan exclusions | `UserDefaults`: `skipProtectedPaths`, `skipSensitivePaths`, `customExcludedPaths` |
+| Interface language | `UserDefaults`: `appLanguage` (`system` / `chinese` / `english`) |
+| Theme | `UserDefaults`: `appTheme` (`system` / `light` / `dark`) |
+| Live tiles | `UserDefaults`: `liveTreemap` |
+| Recursive display | `UserDefaults`: `recursiveTreemap` |
+| Per-group display overrides | `scanRuleGroups[].display` (empty values inherit) |
+| Palette | `UserDefaults`: `treemapPalette` |
+| Ignored display switch | `UserDefaults`: `showIgnoredFolders` |
+| Ignored folders | `UserDefaults`: `ignoredFolderPaths` |
+| Preview mode | `UserDefaults`: `useSystemPreview` |
+| Cache settings | `UserDefaults`: `cacheEnabled`, `cacheLifetime` |
+| Scan snapshots | `~/Library/Caches/me.whynbnb.SpaceVac/treemap/*.svc` |
+| Window frame and pane widths | `UserDefaults`: `SpaceVacWindowFrame`, `sidebarWidth`, `inspectorWidth` |
+
+`marks.json` is plain JSON and can be backed up or moved directly.
+
+## Scanning Notes
+
+- Sizes use allocated size (`totalFileAllocatedSize`).
+- Symbolic links are skipped to avoid cycles and double counting. When scanning `/`, duplicate volume paths such as `/System/Volumes` and `/Volumes` are skipped.
+- Direct children of the scan root are scanned concurrently; each subtree is then traversed synchronously to avoid per-file task overhead.
+- Files smaller than 64 KB are not drawn as separate tiles but still count toward their parent folder size.
+- Up to 160 tiles are drawn per level. Recursive drawing is limited to four levels and a bounded nested-tile budget.
+- App Sandbox is disabled so the scanner can read user directories. TCC may still ask for Desktop, Documents, or Downloads access. Full Disk Access can be granted in System Settings for system locations.
+- The app only displays, marks, and annotates; it never deletes files.
+
+## Release
+
+- Version is defined by `MARKETING_VERSION` in `project.yml`
+- Bundle ID: `me.whynbnb.SpaceVac`
+- License: MIT
