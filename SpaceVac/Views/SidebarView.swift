@@ -10,6 +10,7 @@ struct SidebarView: View {
     let selectedRuleID: UUID?
     let onAddRule: () -> Void
     let onEditRule: (ScanRuleGroup) -> Void
+    let onDisplayRule: (ScanRuleGroup) -> Void
     let onDeleteRule: (ScanRuleGroup) -> Void
     let onSelectRule: (ScanRuleGroup) -> Void
 
@@ -93,6 +94,7 @@ struct SidebarView: View {
                     .buttonStyle(.plain)
                     .contextMenu {
                         Button(L("编辑规则组…", "Edit Rule Group…")) { onEditRule(group) }
+                        Button(L("显示设置…", "Display Settings…")) { onDisplayRule(group) }
                         Button(L("删除规则组…", "Delete Rule Group…"), role: .destructive) { onDeleteRule(group) }
                     }
                     .help(L("选择并应用规则组", "Select and apply this rule group"))

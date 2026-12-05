@@ -48,6 +48,26 @@ struct ScanRuleCondition: Codable, Identifiable, Hashable, Sendable {
     var negated = false
 }
 
+/// Per-group display overrides. A `nil` value means the group follows the
+/// matching option in Settings → Display; a non-nil value applies only while
+/// this group is selected.
+struct ScanRuleDisplaySettings: Codable, Hashable, Sendable {
+    var palette: TreemapPalette?
+    var recursiveDisplay: Bool?
+    var liveTreemap: Bool?
+    var useSystemPreview: Bool?
+
+    init() {}
+
+    init(palette: TreemapPalette? = nil, recursiveDisplay: Bool? = nil,
+         liveTreemap: Bool? = nil, useSystemPreview: Bool? = nil) {
+        self.palette = palette
+        self.recursiveDisplay = recursiveDisplay
+        self.liveTreemap = liveTreemap
+        self.useSystemPreview = useSystemPreview
+    }
+}
+
 struct ScanRuleGroup: Codable, Identifiable, Hashable, Sendable {
     var id = UUID()
     var name = L("新规则组", "New Rule Group")
@@ -57,21 +77,21 @@ struct ScanRuleGroup: Codable, Identifiable, Hashable, Sendable {
     /// Shows matched items as top-level treemap tiles instead of their parent
     /// hierarchy. For the app rule this makes every `.app` a first-level tile.
     var flattenMatches = false
-    /// Draws the children of each folder inside its tile. This is a display
-    /// preference for the selected group and deliberately does not inherit the
-    /// global setting.
-    var recursiveDisplay = true
+    /// Display options for this group. Individual values can inherit the
+    /// global app setting or override it for this group only.
+    var display = ScanRuleDisplaySettings()
     var conditions: [ScanRuleCondition] = []
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, effect, joinOperator, negated, flattenMatches, recursiveDisplay, conditions
+        case id, name, effect, joinOperator, negated, flattenMatches, display,
+             recursiveDisplay, conditions
     }
 
     init() {}
 
     init(id: UUID = UUID(), name: String, effect: ScanRuleEffect = .include,
          joinOperator: ScanRuleOperator = .or, negated: Bool = false,
-         flattenMatches: Bool = false, recursiveDisplay: Bool? = nil,
+         flattenMatches: Bool = false, display: ScanRuleDisplaySettings? = nil,
          conditions: [ScanRuleCondition] = []) {
         self.id = id
         self.name = name
@@ -79,10 +99,15 @@ struct ScanRuleGroup: Codable, Identifiable, Hashable, Sendable {
         self.joinOperator = joinOperator
         self.negated = negated
         self.flattenMatches = flattenMatches
-        // Flattened groups already show their matches as complete tiles, so
-        // they start with nested drawing off. Other groups start recursive.
-        self.recursiveDisplay = recursiveDisplay ?? !flattenMatches
         self.conditions = conditions
+        if let display {
+            self.display = display
+        } else {
+            // Flattened groups already show their matches as complete tiles,
+            // so they start with nested drawing off. Other groups inherit the
+            // app-wide preference.
+            self.display.recursiveDisplay = flattenMatches ? false : nil
+        }
     }
 
     init(from decoder: Decoder) throws {
@@ -94,8 +119,31 @@ struct ScanRuleGroup: Codable, Identifiable, Hashable, Sendable {
         negated = try container.decodeIfPresent(Bool.self, forKey: .negated) ?? false
         let decodedFlatten = try container.decodeIfPresent(Bool.self, forKey: .flattenMatches) ?? false
         flattenMatches = decodedFlatten
-        recursiveDisplay = try container.decodeIfPresent(Bool.self, forKey: .recursiveDisplay) ?? !decodedFlatten
+        if let decodedDisplay = try container.decodeIfPresent(ScanRuleDisplaySettings.self,
+                                                               forKey: .display) {
+            display = decodedDisplay
+        } else {
+            // Older versions stored a single bool for recursive display. Keep
+            // the user's existing choice instead of silently changing it.
+            let legacyRecursive = try container.decodeIfPresent(Bool.self,
+                                                                forKey: .recursiveDisplay)
+            display = ScanRuleDisplaySettings(
+                recursiveDisplay: legacyRecursive ?? !decodedFlatten
+            )
+        }
         conditions = try container.decodeIfPresent([ScanRuleCondition].self, forKey: .conditions) ?? []
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(effect, forKey: .effect)
+        try container.encode(joinOperator, forKey: .joinOperator)
+        try container.encode(negated, forKey: .negated)
+        try container.encode(flattenMatches, forKey: .flattenMatches)
+        try container.encode(display, forKey: .display)
+        try container.encode(conditions, forKey: .conditions)
     }
 }
 
@@ -186,7 +234,20 @@ struct ScanRuleEvaluator: Sendable {
     private let bundleIdentifiers = BundleIdentifierCache()
 
     var cacheIdentity: String {
-        guard let data = try? JSONEncoder().encode(groups) else { return "" }
+        // Only matching rules affect scan results. Display-only settings must
+        // not invalidate the cache when the user changes a palette or toggle.
+        struct MatchingGroup: Codable {
+            let id: UUID
+            let effect: ScanRuleEffect
+            let joinOperator: ScanRuleOperator
+            let negated: Bool
+            let conditions: [ScanRuleCondition]
+        }
+        let matching = groups.map {
+            MatchingGroup(id: $0.id, effect: $0.effect, joinOperator: $0.joinOperator,
+                          negated: $0.negated, conditions: $0.conditions)
+        }
+        guard let data = try? JSONEncoder().encode(matching) else { return "" }
         return "\(selectedGroupID?.uuidString ?? "none"):\(data.base64EncodedString())"
     }
 

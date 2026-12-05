@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var ruleGroups = ScanRuleStore.groups
     @State private var selectedRuleID = ScanRuleStore.selectedGroupID
     @State private var editingRule: ScanRuleGroup?
+    @State private var displayRule: ScanRuleGroup?
     @State private var pendingDeleteRule: ScanRuleGroup?
 
     @AppStorage("inspectorVisible") private var inspectorVisible = true
@@ -38,14 +39,26 @@ struct ContentView: View {
         detailPath ?? explorer.current?.url.path
     }
 
-    /// A selected custom group always uses its own nesting preference instead
-    /// of the global display setting.
+    /// The group currently selected in the sidebar, if any.
+    private var selectedRuleGroup: ScanRuleGroup? {
+        guard let selectedRuleID else { return nil }
+        return ruleGroups.first { $0.id == selectedRuleID }
+    }
+
+    /// A selected custom group can override nesting; otherwise the global
+    /// Settings → Display value applies.
     private var recursiveDisplayEnabled: Bool {
-        if let selectedRuleID,
-           let group = ruleGroups.first(where: { $0.id == selectedRuleID }) {
-            return group.recursiveDisplay
-        }
-        return recursiveTreemap
+        selectedRuleGroup?.display.recursiveDisplay ?? recursiveTreemap
+    }
+
+    private var effectivePalette: TreemapPalette {
+        selectedRuleGroup?.display.palette
+            ?? TreemapPalette(rawValue: treemapPalette)
+            ?? .family
+    }
+
+    private var effectiveUseSystemPreview: Bool {
+        selectedRuleGroup?.display.useSystemPreview ?? useSystemPreview
     }
 
     private var mainPane: some View {
@@ -71,7 +84,7 @@ struct ContentView: View {
                 isLoading: explorer.isScanning,
                 recursive: recursiveDisplayEnabled,
                 applyIgnored: showIgnoredFolders,
-                palette: TreemapPalette(rawValue: treemapPalette) ?? .family,
+                palette: effectivePalette,
                 ignores: ignoredFolders,
                 notes: notes,
                 onSelect: { node in
@@ -94,7 +107,7 @@ struct ContentView: View {
                     explorer.scan(url: node.url, useCache: false)
                 },
                 onPreview: { node in
-                    if !useSystemPreview, node.url.pathExtension.lowercased() == "app" {
+                    if !effectiveUseSystemPreview, node.url.pathExtension.lowercased() == "app" {
                         appPreviewURL = node.url
                     } else {
                         quickLook.preview(node.url)
@@ -137,6 +150,7 @@ struct ContentView: View {
                 selectedRuleID: selectedRuleID,
                 onAddRule: { editingRule = ScanRuleGroup() },
                 onEditRule: { editingRule = $0 },
+                onDisplayRule: { displayRule = $0 },
                 onDeleteRule: { pendingDeleteRule = $0 },
                 onSelectRule: selectRule
             )
@@ -231,9 +245,25 @@ struct ContentView: View {
                         .buttonStyle(.plain)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 7)
+
+                        if let selectedRuleGroup {
+                            Divider()
+                            Button {
+                                showMoreMenu = false
+                                displayRule = selectedRuleGroup
+                            } label: {
+                                Label(L("分组显示设置…", "Group Display Settings…"),
+                                      systemImage: "paintpalette")
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                        }
                     }
                     .padding(4)
-                    .frame(minWidth: 150)
+                    .frame(minWidth: 190)
                 }
             }
         }
@@ -316,6 +346,24 @@ struct ContentView: View {
                 }
                 rescanForRules()
             }
+        }
+        .sheet(item: $displayRule) { group in
+            ScanRuleDisplayEditor(groupName: group.displayName,
+                                  display: group.display) { updated in
+                saveRuleDisplay(updated, for: group)
+            }
+        }
+    }
+
+    private func saveRuleDisplay(_ display: ScanRuleDisplaySettings,
+                                 for group: ScanRuleGroup) {
+        guard let index = ruleGroups.firstIndex(where: { $0.id == group.id }) else { return }
+        let previous = ruleGroups[index].display
+        ruleGroups[index].display = display
+        ScanRuleStore.save(ruleGroups)
+        if selectedRuleID == group.id, previous.liveTreemap != display.liveTreemap {
+            // Progressive tiles are chosen when a scan starts.
+            rescanForRules()
         }
     }
 

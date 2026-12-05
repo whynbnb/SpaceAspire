@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0F85C663851DE1CC686D238D /* SpaceVacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F598630314F79A67858EC3B3 /* SpaceVacApp.swift */; };
+		1AB62604DD3217DE59EA19D0 /* ScanRuleDisplayEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 269833F59E64B4E9B8645E34 /* ScanRuleDisplayEditor.swift */; };
 		1B7E160AFE969A052603FCEB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DB76509D7F5F71F2F14F2E4F /* Assets.xcassets */; };
 		1E84281F972D365B9EF32FF0 /* QuickLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C5B962620288092E6A189A1 /* QuickLocation.swift */; };
 		2C204338C0EC1C920A2207F3 /* DiskNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45563A26794A4224420A6553 /* DiskNode.swift */; };
@@ -38,6 +39,7 @@
 
 /* Begin PBXFileReference section */
 		22C303D3A752D0BFD2CA61BE /* MarkListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkListView.swift; sourceTree = "<group>"; };
+		269833F59E64B4E9B8645E34 /* ScanRuleDisplayEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanRuleDisplayEditor.swift; sourceTree = "<group>"; };
 		29F9ED99E9E6600E4BB38878 /* NoteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteStore.swift; sourceTree = "<group>"; };
 		2C5B962620288092E6A189A1 /* QuickLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLocation.swift; sourceTree = "<group>"; };
 		2D7498B96B3CDA004BD6CC31 /* TreemapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreemapView.swift; sourceTree = "<group>"; };
@@ -107,6 +109,7 @@
 				31A62368EAE2BEE8060996E4 /* ContentView.swift */,
 				F57C72C454F4E0B8979AAA43 /* MarkDetailView.swift */,
 				22C303D3A752D0BFD2CA61BE /* MarkListView.swift */,
+				269833F59E64B4E9B8645E34 /* ScanRuleDisplayEditor.swift */,
 				FFAEAD210547D82133D89B93 /* ScanRuleEditor.swift */,
 				814C775BE69DB26BC476EB6D /* SettingsView.swift */,
 				5417B2ABB35020D07B3F8640 /* SidebarView.swift */,
@@ -241,6 +244,7 @@
 				ED36227951CECA03BF313653 /* ScanChanges.swift in Sources */,
 				949CA9BD6AF0AE5605396F4C /* ScanPolicy.swift in Sources */,
 				8650A3AE1FA10E4B6DB9E051 /* ScanRule.swift in Sources */,
+				1AB62604DD3217DE59EA19D0 /* ScanRuleDisplayEditor.swift in Sources */,
 				915701D469A9C3FA5C76BC4E /* ScanRuleEditor.swift in Sources */,
 				851D321A31B2765C727F0DD3 /* ScanService.swift in Sources */,
 				F2F06E34A3B32323F121ED78 /* SettingsView.swift in Sources */,

@@ -4,7 +4,7 @@ import SwiftUI
 /// tiles inside each folder, so the palette controls how noisy that gets:
 /// the default family palette keeps every nested level close to its parent
 /// hue, while the rainbow palette keeps the original per-item random hues.
-enum TreemapPalette: String, CaseIterable, Identifiable, Sendable {
+enum TreemapPalette: String, Codable, CaseIterable, Identifiable, Sendable {
     case family
     case rainbow
     case soft

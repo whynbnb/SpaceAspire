@@ -71,7 +71,7 @@ final class ExplorerModel: ObservableObject {
 
         let loadCache = useCache && ScanCache.isEnabled
         let defaults = UserDefaults.standard
-        let live = defaults.object(forKey: "liveTreemap") == nil || defaults.bool(forKey: "liveTreemap")
+        let live = Self.effectiveLiveTreemap(defaults: defaults)
 
         let progressHandler: @Sendable (ScanProgress) -> Void = { [weak self] progress in
             Task { @MainActor in
@@ -252,5 +252,16 @@ final class ExplorerModel: ObservableObject {
             }
         }
         return nil
+    }
+
+    /// A selected custom group can override progressive tile updates.
+    /// Otherwise the app-wide Settings → Display value applies.
+    private static func effectiveLiveTreemap(defaults: UserDefaults) -> Bool {
+        let global = defaults.object(forKey: "liveTreemap") == nil
+            || defaults.bool(forKey: "liveTreemap")
+        guard let id = ScanRuleStore.selectedGroupID,
+              let group = ScanRuleStore.groups.first(where: { $0.id == id }),
+              let override = group.display.liveTreemap else { return global }
+        return override
     }
 }
