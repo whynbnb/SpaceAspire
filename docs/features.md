@@ -1,6 +1,6 @@
 # Features
 
-SpaceAspire is a read-only disk space visualizer. It never deletes files.
+SpaceAspire is a native macOS disk space visualizer. Scanning is read-only; it only deletes items you explicitly choose to move to the Trash or delete permanently.
 
 ## Treemap
 

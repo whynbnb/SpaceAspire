@@ -79,7 +79,7 @@ SpaceAspire/
 - Files smaller than 64 KB are grouped into one “Small files” tile with a document icon; their bytes still count toward the parent folder size.
 - Up to 160 tiles are drawn per level. Recursive drawing is limited to four levels and a bounded nested-tile budget.
 - App Sandbox is disabled so the scanner can read user directories. TCC may still ask for Desktop, Documents, or Downloads access. Full Disk Access can be granted in System Settings for system locations.
-- The app only displays, marks, and annotates; it never deletes files.
+- Scanning is read-only. The app only deletes items you explicitly choose to move to the Trash or delete permanently.
 
 ## Release
 
