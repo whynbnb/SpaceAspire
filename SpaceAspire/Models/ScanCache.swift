@@ -84,7 +84,7 @@ enum ScanCache {
                 }
             }
         }
-        guard let node = decodeNode(&reader, path: root.standardizedFileURL.path, isRoot: true) else { return nil }
+        guard let node = decodeNode(&reader, path: path, isRoot: true) else { return nil }
 
         let createdAt = Date(timeIntervalSinceReferenceDate: Double(bitPattern: timeBits))
         let expired = lifetime > 0 && Date().timeIntervalSince(createdAt) > lifetime
