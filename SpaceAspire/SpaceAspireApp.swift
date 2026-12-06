@@ -10,6 +10,10 @@ struct SpaceAspireApp: App {
             AppSettings.ignoredDisplayKey: true,
             AppSettings.paletteKey: TreemapPalette.family.rawValue
         ])
+
+        Task.detached(priority: .utility) {
+            ScanCache.prune()
+        }
     }
 
     var body: some Scene {

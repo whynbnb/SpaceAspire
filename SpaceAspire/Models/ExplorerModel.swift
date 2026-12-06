@@ -138,9 +138,8 @@ final class ExplorerModel: ObservableObject {
                     let fullScanAt = changes == nil ? startedAt : previous?.fullScanAt ?? startedAt
                     let checkpoint = cursor?.checkpoint(fullScanAt: fullScanAt, retryPaths: result.retryPaths,
                                                         hardLinkPaths: result.hardLinkPaths)
-                    Task.detached(priority: .utility) {
-                        ScanCache.save(node: result.node, root: target, policy: effectivePolicy, checkpoint: checkpoint)
-                    }
+                    ScanCache.save(node: result.node, root: target, policy: effectivePolicy,
+                                   checkpoint: checkpoint)
                 }
             } else {
                 self.errorMessage = L("无法读取 \(target.path)。请检查目录权限后重试。",

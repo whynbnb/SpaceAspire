@@ -35,6 +35,10 @@ enum ScanCache {
         return value > 0 ? value : 0
     }
 
+    private static let maximumCacheBytes: Int64 = 512 * 1024 * 1024
+    private static let maximumCacheFiles = 24
+    private static let writer = CacheWriter()
+
     static func load(root: URL, policy: ScanPolicy) -> CachedScan? {
         guard isEnabled else { return nil }
         let path = PathUtils.canonical(root.standardizedFileURL.path)
@@ -89,7 +93,11 @@ enum ScanCache {
 
     static func save(node: DiskNode, root: URL, policy: ScanPolicy, checkpoint: ScanCheckpoint? = nil) {
         guard isEnabled else { return }
-        let path = PathUtils.canonical(root.standardizedFileURL.path)
+        writer.enqueue(CacheJob(node: node, root: root, policy: policy, checkpoint: checkpoint))
+    }
+
+    fileprivate static func write(_ job: CacheJob) {
+        let path = PathUtils.canonical(job.root.standardizedFileURL.path)
 
         var writer = ByteWriter()
         writer.bytes.reserveCapacity(2_000_000)
@@ -97,9 +105,9 @@ enum ScanCache {
         writer.u8(formatVersion)
         writer.u64(Date().timeIntervalSinceReferenceDate.bitPattern)
         writer.string(path)
-        writer.string(policyKey(for: policy))
-        writer.u64(checkpoint?.eventID ?? 0)
-        if let checkpoint {
+        writer.string(policyKey(for: job.policy))
+        writer.u64(job.checkpoint?.eventID ?? 0)
+        if let checkpoint = job.checkpoint {
             writer.string(checkpoint.volume)
             writer.string(checkpoint.directory)
             writer.u64(checkpoint.fullScanAt.timeIntervalSinceReferenceDate.bitPattern)
@@ -108,13 +116,47 @@ enum ScanCache {
             writer.varint(UInt64(checkpoint.hardLinkPaths.count))
             for hardLinkPath in checkpoint.hardLinkPaths.sorted() { writer.string(hardLinkPath) }
         }
-        encode(node, into: &writer)
+        encode(job.node, into: &writer)
 
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try Data(writer.bytes).write(to: fileURL(path: path, policy: policy), options: .atomic)
+            try Data(writer.bytes).write(to: fileURL(path: path, policy: job.policy), options: .atomic)
         } catch {
             // A cache is best-effort; a failed write never affects scanning.
+        }
+    }
+
+    /// Keeps the cache directory bounded. The newest snapshot is always kept
+    /// so an expired cache can still be shown before the background refresh.
+    static func prune() {
+        let fm = FileManager.default
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+        guard let files = try? fm.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: Array(keys),
+            options: [.skipsSubdirectoryDescendants]
+        ) else { return }
+
+        var entries: [(url: URL, size: Int64, date: Date)] = []
+        entries.reserveCapacity(files.count)
+        for file in files {
+            guard let values = try? file.resourceValues(forKeys: keys) else { continue }
+            entries.append((file, Int64(values.fileSize ?? 0),
+                            values.contentModificationDate ?? .distantPast))
+        }
+        entries.sort { $0.date > $1.date }
+
+        var keptCount = 0
+        var keptBytes: Int64 = 0
+        for entry in entries {
+            let fitsCount = keptCount < maximumCacheFiles
+            let fitsSize = keptBytes + entry.size <= maximumCacheBytes
+            if keptCount == 0 || (fitsCount && fitsSize) {
+                keptCount += 1
+                keptBytes += entry.size
+            } else {
+                try? fm.removeItem(at: entry.url)
+            }
         }
     }
 
@@ -246,6 +288,51 @@ enum ScanCache {
 }
 
 // MARK: - Byte helpers
+
+fileprivate struct CacheJob: Sendable {
+    let node: DiskNode
+    let root: URL
+    let policy: ScanPolicy
+    let checkpoint: ScanCheckpoint?
+}
+
+/// Serializes cache encodes and coalesces bursts of scans so only the newest
+/// snapshot is kept in memory while a write is in progress.
+private final class CacheWriter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var pending: CacheJob?
+    private var isRunning = false
+
+    func enqueue(_ job: CacheJob) {
+        lock.lock()
+        pending = job
+        let shouldStart = !isRunning
+        if shouldStart { isRunning = true }
+        lock.unlock()
+
+        if shouldStart {
+            Task.detached(priority: .utility) { [weak self] in
+                self?.run()
+            }
+        }
+    }
+
+    private func run() {
+        while true {
+            lock.lock()
+            guard let job = pending else {
+                isRunning = false
+                lock.unlock()
+                return
+            }
+            pending = nil
+            lock.unlock()
+
+            ScanCache.write(job)
+            ScanCache.prune()
+        }
+    }
+}
 
 private struct ByteWriter {
     var bytes: [UInt8] = []
