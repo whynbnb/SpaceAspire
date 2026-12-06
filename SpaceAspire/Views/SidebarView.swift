@@ -17,9 +17,10 @@ struct SidebarView: View {
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
     @State private var existingPaths: Set<String> = []
 
-    /// A single sidebar row can be active at a time. Quick locations are
-    /// matched by their exact path, so a parent root never stays selected
-    /// while a child location is active.
+    /// A single sidebar row can be active at a time. The scan root stays
+    /// selected while browsing inside it, and an app-data location takes over
+    /// once the current folder is at or below it. Choosing the most specific
+    /// match keeps a parent from being highlighted together with a child.
     private enum SidebarSelection: Hashable {
         case scanLocation(String)
         case appDataLocation(String)
@@ -50,15 +51,29 @@ struct SidebarView: View {
         if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
             return .rule(selectedRuleID)
         }
-        guard let path = explorer.current?.path else { return nil }
-        let key = PathUtils.canonical(path)
-        if let location = QuickLocation.appData.first(where: { PathUtils.canonical($0.url.path) == key }) {
-            return .appDataLocation(location.id)
+
+        let currentPath = PathUtils.canonical(explorer.current?.path ?? explorer.scanRoot.path)
+        let scanPath = PathUtils.canonical(explorer.scanRoot.path)
+
+        var best: (depth: Int, selection: SidebarSelection)?
+        if let location = QuickLocation.scanRoots.first(where: {
+            PathUtils.canonical($0.url.path) == scanPath
+        }) {
+            best = (scanPath.count, .scanLocation(location.id))
         }
-        if let location = QuickLocation.scanRoots.first(where: { PathUtils.canonical($0.url.path) == key }) {
-            return .scanLocation(location.id)
+
+        for location in QuickLocation.appData {
+            let root = PathUtils.canonical(location.url.path)
+            guard isAtOrInside(currentPath, root) else { continue }
+            if root.count > (best?.depth ?? -1) {
+                best = (root.count, .appDataLocation(location.id))
+            }
         }
-        return nil
+        return best?.selection
+    }
+
+    private func isAtOrInside(_ path: String, _ root: String) -> Bool {
+        path == root || path.hasPrefix(root + "/")
     }
 
     var body: some View {
