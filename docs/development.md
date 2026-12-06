@@ -76,7 +76,7 @@ SpaceAspire/
 - Sizes use allocated size (`totalFileAllocatedSize`).
 - Symbolic links are skipped to avoid cycles and double counting. When scanning `/`, duplicate volume paths such as `/System/Volumes` and `/Volumes` are skipped.
 - Direct children of the scan root are scanned concurrently; each subtree is then traversed synchronously to avoid per-file task overhead.
-- Files smaller than 64 KB are not drawn as separate tiles but still count toward their parent folder size.
+- Files smaller than 64 KB are grouped into one “Small files” tile with a document icon; their bytes still count toward the parent folder size.
 - Up to 160 tiles are drawn per level. Recursive drawing is limited to four levels and a bounded nested-tile budget.
 - App Sandbox is disabled so the scanner can read user directories. TCC may still ask for Desktop, Documents, or Downloads access. Full Disk Access can be granted in System Settings for system locations.
 - The app only displays, marks, and annotates; it never deletes files.

@@ -124,11 +124,6 @@ struct StatusBarView: View {
             } else if let node = explorer.current {
                 Text("\(node.visibleChildCount) \(L("项可显示", "items shown")) · \(L("共", "total")) \(node.sizeString)")
                     .monospacedDigit()
-                if node.hiddenBytes > 0 {
-                    Text(L("· 另有小文件 \(node.hiddenBytes.fileSizeString)",
-                           "· plus \(node.hiddenBytes.fileSizeString) in small files"))
-                        .foregroundStyle(.secondary)
-                }
             } else {
                 Text(L("就绪", "Ready"))
             }

@@ -12,6 +12,10 @@ struct TreemapTile: Identifiable {
     /// True when the folder was marked as ignored, independent of whether the
     /// shrunken display is currently enabled.
     var isIgnored: Bool = false
+    /// Non-nil for the synthetic tile that groups files below the individual
+    /// file-node threshold. The value is the total allocated size of those
+    /// files in the parent folder.
+    var aggregateBytes: Int64?
     /// Hue family inherited from the top-level tile so nested children stay
     /// visually grouped with their parent under the family palette.
     var hue: Double = 0
@@ -20,13 +24,25 @@ struct TreemapTile: Identifiable {
     /// Stable per-item value used for subtle color variation.
     var seed: Double = 0
 
-    var id: String { node.id }
+    var id: String {
+        if aggregateBytes != nil {
+            return "aggregate:" + node.id
+        }
+        return node.id
+    }
 }
 
 enum TreemapLayout {
     private struct Item {
         let node: DiskNode
         let area: CGFloat
+        let aggregateBytes: Int64?
+    }
+
+    private struct Weighted {
+        let node: DiskNode
+        let weight: CGFloat
+        let aggregateBytes: Int64?
     }
 
     /// Keep nested drawing bounded so very large scans stay responsive.
@@ -87,7 +103,6 @@ enum TreemapLayout {
         if visible.isEmpty, let lastHidden {
             visible.append(lastHidden)
         }
-        guard !visible.isEmpty else { return }
 
         let ignoredSet = applyIgnored ? ignoredPaths : []
         let ignoredCount = visible.reduce(0) { $0 + (ignoredSet.contains($1.id) ? 1 : 0) }
@@ -100,12 +115,13 @@ enum TreemapLayout {
         let ignoredWeightEach = ignoredCount > 0
             ? (normalTotal > 0 ? normalTotal * 0.08 / CGFloat(ignoredCount) : 1)
             : 0
-        let weighted: [(node: DiskNode, weight: CGFloat)]
+        var weighted: [Weighted]
         if ignoredCount == 0 {
-            // Without ignored folders the size order is already correct.
-            weighted = visible.map { ($0, max(1, CGFloat($0.size))) }
+            weighted = visible.map {
+                Weighted(node: $0, weight: max(1, CGFloat($0.size)), aggregateBytes: nil)
+            }
         } else {
-            weighted = visible.map { child -> (node: DiskNode, weight: CGFloat) in
+            weighted = visible.map { child -> Weighted in
                 let ignored = ignoredSet.contains(child.id)
                 let weight: CGFloat
                 if ignored {
@@ -115,19 +131,33 @@ enum TreemapLayout {
                 } else {
                     weight = max(1, CGFloat(child.size))
                 }
-                return (child, weight)
-            }.sorted { lhs, rhs in
-                if lhs.weight == rhs.weight {
-                    return lhs.node.name < rhs.node.name
-                }
+                return Weighted(node: child, weight: weight, aggregateBytes: nil)
+            }
+        }
+        // Files below the individual node threshold are not stored as separate
+        // records, but they still occupy space. Group them into one tile so the
+        // chart accounts for every byte, matching the folder's total size.
+        if node.hiddenBytes > 0 {
+            weighted.append(Weighted(node: node,
+                                     weight: max(1, CGFloat(node.hiddenBytes)),
+                                     aggregateBytes: node.hiddenBytes))
+        }
+        weighted.sort { lhs, rhs in
+            if lhs.weight != rhs.weight {
                 return lhs.weight > rhs.weight
             }
+            if (lhs.aggregateBytes != nil) != (rhs.aggregateBytes != nil) {
+                return lhs.aggregateBytes == nil
+            }
+            return lhs.node.name < rhs.node.name
         }
         let totalWeight = weighted.reduce(CGFloat(0)) { $0 + $1.weight }
         guard totalWeight > 0 else { return }
 
         let items = weighted.map {
-            Item(node: $0.node, area: $0.weight / totalWeight * rect.width * rect.height)
+            Item(node: $0.node,
+                 area: $0.weight / totalWeight * rect.width * rect.height,
+                 aggregateBytes: $0.aggregateBytes)
         }
 
         var placements: [TreemapTile] = []
@@ -157,15 +187,17 @@ enum TreemapLayout {
             let tileRect = placement.rect
             guard tileRect.width > 1, tileRect.height > 1 else { continue }
 
-            let proposedHeader = recursive ? headerHeight(for: placement.node, in: tileRect) : 0
+            let isAggregate = placement.aggregateBytes != nil
+            let proposedHeader = recursive && !isAggregate
+                ? headerHeight(for: placement.node, in: tileRect) : 0
             let contentRect = CGRect(
                 x: tileRect.minX + 2,
                 y: tileRect.minY + proposedHeader + 2,
                 width: max(0, tileRect.width - 4),
                 height: max(0, tileRect.height - proposedHeader - 4)
             )
-            let isIgnored = ignoredPaths.contains(placement.node.id)
-            let canRecurse = recursive && depth < maximumDepth && budget > 0
+            let isIgnored = !isAggregate && ignoredPaths.contains(placement.node.id)
+            let canRecurse = !isAggregate && recursive && depth < maximumDepth && budget > 0
                 && placement.node.isDirectory
                 && !(applyIgnored && isIgnored)
                 && placement.node.hasVisibleChildren
@@ -174,7 +206,9 @@ enum TreemapLayout {
                 && contentRect.height >= 34
 
             let parentIndex = result.count
-            let colorSeed = TreemapColor.seed(for: placement.node.id)
+            let colorSeed = TreemapColor.seed(
+                for: isAggregate ? "aggregate:" + placement.node.id : placement.node.id
+            )
             let tileHue = familyHue ?? colorSeed.hue
             result.append(TreemapTile(
                 node: placement.node,
@@ -182,6 +216,7 @@ enum TreemapLayout {
                 depth: depth,
                 headerHeight: proposedHeader,
                 isIgnored: isIgnored,
+                aggregateBytes: placement.aggregateBytes,
                 hue: tileHue,
                 ownHue: colorSeed.hue,
                 seed: colorSeed.seed
@@ -255,7 +290,8 @@ enum TreemapLayout {
                 let height = min(available, item.area / width)
                 result.append(TreemapTile(
                     node: item.node,
-                    rect: CGRect(x: rect.minX, y: y, width: width, height: height)
+                    rect: CGRect(x: rect.minX, y: y, width: width, height: height),
+                    aggregateBytes: item.aggregateBytes
                 ))
                 y += height
             }
@@ -274,7 +310,8 @@ enum TreemapLayout {
                 let width = min(available, item.area / height)
                 result.append(TreemapTile(
                     node: item.node,
-                    rect: CGRect(x: x, y: rect.minY, width: width, height: height)
+                    rect: CGRect(x: x, y: rect.minY, width: width, height: height),
+                    aggregateBytes: item.aggregateBytes
                 ))
                 x += width
             }
@@ -409,7 +446,9 @@ struct TreemapView: View {
                             let hit = tiles.last { $0.rect.contains(location) }
                             if hit?.id != hoveredID {
                                 hoveredID = hit?.id
-                                contextNode = hit?.node
+                                if let hit {
+                                    contextNode = hit.aggregateBytes == nil ? hit.node : nil
+                                }
                             }
                         case .ended:
                             if hoveredID != nil {
@@ -421,6 +460,7 @@ struct TreemapView: View {
                         SpatialTapGesture()
                             .onEnded { value in
                                 if let tile = tiles.last(where: { $0.rect.contains(value.location) }) {
+                                    guard tile.aggregateBytes == nil else { return }
                                     onSelect(tile.node)
                                     if tile.node.isDirectory {
                                         onDrill(tile.node)
@@ -438,7 +478,7 @@ struct TreemapView: View {
             }
             .overlay(alignment: .topLeading) {
                 if let hoveredTile {
-                    tooltip(for: hoveredTile.node)
+                    tooltip(for: hoveredTile)
                         .offset(
                             x: min(max(hoverPoint.x + 14, 8), max(8, geo.size.width - 300)),
                             y: min(max(hoverPoint.y + 14, 8), max(8, geo.size.height - 200))
@@ -459,13 +499,6 @@ struct TreemapView: View {
                 Text("\(node.size.fileSizeString) · \(node.fileCount) \(L("个文件", "files"))")
                     .font(.caption)
                     .monospacedDigit()
-                if node.hiddenBytes > 0 {
-                    Text(L("其中 \(node.hiddenBytes.fileSizeString) 是小于 64 KB 的文件，未单独展开",
-                           "\(node.hiddenBytes.fileSizeString) is in files smaller than 64 KB and not expanded separately"))
-                        .font(.caption2)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 320)
-                }
             }
             if isLoading {
                 ProgressView()
@@ -484,6 +517,7 @@ struct TreemapView: View {
         let isSelected = tile.id == selectedID
         let nested = tile.hasChildren
         let hasHeader = tile.headerHeight > 0
+        let isAggregate = tile.aggregateBytes != nil
 
         return ZStack {
             RoundedRectangle(cornerRadius: radius)
@@ -514,7 +548,9 @@ struct TreemapView: View {
                     lineWidth: isSelected ? 2 : (isHovered ? 1.5 : (nested ? 1.1 : 0.5))
                 )
 
-            if !hasHeader, !nested, rect.width > 62, rect.height > 25 {
+            if isAggregate {
+                aggregateLabel(tile, rect: rect)
+            } else if !hasHeader, !nested, rect.width > 62, rect.height > 25 {
                 let fontSize: CGFloat = rect.height > 54 ? 12 : 10
                 let hasSubtitle = rect.height > 44
                 VStack(spacing: 2) {
@@ -541,13 +577,13 @@ struct TreemapView: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            if !hasHeader {
+            if !hasHeader, !isAggregate {
                 markBadge(for: tile.node)
                     .padding(5)
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if tile.isIgnored, rect.width > 42, rect.height > 24 {
+            if !isAggregate, tile.isIgnored, rect.width > 42, rect.height > 24 {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundColor(.white.opacity(0.92))
@@ -560,6 +596,40 @@ struct TreemapView: View {
         .frame(width: max(0, rect.width), height: max(0, rect.height))
         .position(x: rect.midX, y: rect.midY)
         .transition(.opacity)
+    }
+
+    /// The synthetic tile for files below the individual node threshold. A
+    /// document icon marks it as a file group instead of a folder.
+    @ViewBuilder
+    private func aggregateLabel(_ tile: TreemapTile, rect: CGRect) -> some View {
+        let bytes = tile.aggregateBytes ?? 0
+        let showsName = rect.width > 52 && rect.height > 20
+        let showsSize = rect.width > 62 && rect.height > 44
+
+        if rect.width > 16, rect.height > 16 {
+            let fontSize: CGFloat = rect.height > 54 ? 12 : 10
+            VStack(spacing: 2) {
+                HStack(spacing: 3) {
+                    Image(systemName: "doc.fill")
+                        .font(.system(size: rect.height > 54 ? 11 : 9))
+                    if showsName {
+                        Text(truncated(L("小文件", "Small files"),
+                                       width: rect.width - 24, fontSize: fontSize))
+                            .font(.system(size: fontSize, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                }
+                if showsSize {
+                    Text(sizeCache.text(for: bytes))
+                        .font(.system(size: 9, weight: .regular))
+                        .foregroundColor(.white.opacity(0.85))
+                        .lineLimit(1)
+                }
+            }
+            .foregroundColor(.white)
+            .fixedSize()
+            .transaction { $0.animation = nil }
+        }
     }
 
     /// Folder name and size live in a header at the top inside the tile so
@@ -631,7 +701,7 @@ struct TreemapView: View {
     private func color(for tile: TreemapTile) -> Color {
         palette.color(familyHue: tile.hue, itemHue: tile.ownHue,
                       seed: tile.seed, depth: tile.depth,
-                      isDirectory: tile.node.isDirectory)
+                      isDirectory: tile.aggregateBytes == nil && tile.node.isDirectory)
     }
 
     @ViewBuilder
@@ -686,6 +756,54 @@ struct TreemapView: View {
                 Label(L("以此目录重新扫描", "Rescan from This Folder"), systemImage: "scope")
             }
         }
+    }
+
+    @ViewBuilder
+    private func tooltip(for tile: TreemapTile) -> some View {
+        if let bytes = tile.aggregateBytes {
+            aggregateTooltip(bytes: bytes, parent: tile.node)
+        } else {
+            tooltip(for: tile.node)
+        }
+    }
+
+    /// Small files are grouped into one tile; the tooltip explains that the
+    /// tile stands for real files rather than a folder.
+    private func aggregateTooltip(bytes: Int64, parent: DiskNode) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Image(systemName: "doc.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.primary)
+                Text(L("小文件", "Small files"))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+            }
+            Text(L("\(parent.displayName) 内小于 64 KB 的文件合计",
+                   "All files smaller than 64 KB in \(parent.displayName)"))
+                .font(.system(size: 11))
+                .foregroundStyle(Color.secondary.opacity(0.95))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                Label(sizeCache.text(for: bytes), systemImage: "internaldrive")
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(Color.secondary.opacity(0.95))
+        }
+        .padding(12)
+        .frame(width: 280, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.98))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.primary.opacity(0.12), lineWidth: 0.5)
+        )
+        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+        .allowsHitTesting(false)
     }
 
     private func tooltip(for node: DiskNode) -> some View {
