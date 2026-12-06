@@ -6,6 +6,8 @@ final class NoteStore: ObservableObject {
 
     let storeURL: URL
     private var saveTask: Task<Void, Never>?
+    private var marksByPath: [String: FolderMark] = [:]
+    private var pathIndex: [(path: String, mark: FolderMark)] = []
 
     init() {
         let support = FileManager.default.urls(
@@ -28,28 +30,60 @@ final class NoteStore: ObservableObject {
     }
 
     func mark(for path: String) -> FolderMark? {
-        let key = PathUtils.canonical(path)
-        return marks.first { $0.path == key }
+        if let direct = marksByPath[path] { return direct }
+        return marksByPath[PathUtils.canonical(path)]
     }
 
     /// Most recently updated mark inside this directory, at any depth. Used
     /// to hint that a folder contains marked items even when the folder itself
-    /// is not marked.
+    /// is not marked. The sorted path index makes this a binary search instead
+    /// of a full scan for every visible tile.
     func descendantMark(for path: String) -> FolderMark? {
-        let key = descendantPrefix(for: path)
-        return marks
-            .filter { $0.path.hasPrefix(key) }
-            .max { $0.updatedAt < $1.updatedAt }
+        var best: FolderMark?
+        for entry in descendantEntries(for: path) {
+            if best == nil || entry.mark.updatedAt > best!.updatedAt {
+                best = entry.mark
+            }
+        }
+        return best
     }
 
     func descendantMarkCount(for path: String) -> Int {
-        let key = descendantPrefix(for: path)
-        return marks.filter { $0.path.hasPrefix(key) }.count
+        descendantEntries(for: path).count
+    }
+
+    private func descendantEntries(for path: String) -> ArraySlice<(path: String, mark: FolderMark)> {
+        let prefix = descendantPrefix(for: path)
+        var low = 0
+        var high = pathIndex.count
+        while low < high {
+            let mid = (low + high) / 2
+            if pathIndex[mid].path < prefix {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        var end = low
+        while end < pathIndex.count, pathIndex[end].path.hasPrefix(prefix) {
+            end += 1
+        }
+        return pathIndex[low..<end]
     }
 
     private func descendantPrefix(for path: String) -> String {
         let base = PathUtils.canonical(path)
         return base == "/" ? "/" : base + "/"
+    }
+
+    private func rebuildIndex() {
+        var byPath: [String: FolderMark] = [:]
+        byPath.reserveCapacity(marks.count)
+        for mark in marks { byPath[mark.path] = mark }
+        marksByPath = byPath
+        pathIndex = marks
+            .map { (path: $0.path, mark: $0) }
+            .sorted { $0.path < $1.path }
     }
 
     @discardableResult
@@ -71,6 +105,7 @@ final class NoteStore: ObservableObject {
             marks[index].tag = tag
             marks[index].isPinned = isPinned
             marks[index].updatedAt = now
+            rebuildIndex()
             scheduleSave()
             return marks[index]
         }
@@ -85,6 +120,7 @@ final class NoteStore: ObservableObject {
             updatedAt: now
         )
         marks.append(mark)
+        rebuildIndex()
         scheduleSave()
         return mark
     }
@@ -94,17 +130,20 @@ final class NoteStore: ObservableObject {
         guard let index = marks.firstIndex(where: { $0.path == key }) else { return }
         marks[index].isPinned = pinned
         marks[index].updatedAt = Date()
+        rebuildIndex()
         scheduleSave()
     }
 
     func remove(path: String) {
         let key = PathUtils.canonical(path)
         marks.removeAll { $0.path == key }
+        rebuildIndex()
         scheduleSave()
     }
 
     func remove(_ mark: FolderMark) {
         marks.removeAll { $0.id == mark.id }
+        rebuildIndex()
         scheduleSave()
     }
 
@@ -113,6 +152,7 @@ final class NoteStore: ObservableObject {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         marks = (try? decoder.decode([FolderMark].self, from: data)) ?? []
+        rebuildIndex()
     }
 
     private func scheduleSave() {
