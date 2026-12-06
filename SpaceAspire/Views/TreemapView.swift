@@ -1,6 +1,15 @@
 import AppKit
 import SwiftUI
 
+/// Measures the floating hover card so it can be placed on a side that keeps
+/// the pointer clear instead of covering the hovered tile.
+private struct TooltipSizePreferenceKey: PreferenceKey {
+    static let defaultValue: CGSize = .zero
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        value = nextValue()
+    }
+}
+
 struct TreemapTile: Identifiable {
     let node: DiskNode
     let rect: CGRect
@@ -408,6 +417,7 @@ struct TreemapView: View {
 
     @State private var hoveredID: String?
     @State private var hoverPoint: CGPoint = .zero
+    @State private var tooltipSize = CGSize(width: 280, height: 180)
     @State private var contextNode: DiskNode?
     @State private var lastTapID: String?
     @State private var lastTapTime: TimeInterval = 0
@@ -523,14 +533,64 @@ struct TreemapView: View {
             .overlay(alignment: .topLeading) {
                 if let hoveredTile {
                     tooltip(for: hoveredTile)
-                        .offset(
-                            x: min(max(hoverPoint.x + 14, 8), max(8, geo.size.width - 300)),
-                            y: min(max(hoverPoint.y + 14, 8), max(8, geo.size.height - 200))
-                        )
+                        .background {
+                            GeometryReader { proxy in
+                                Color.clear.preference(
+                                    key: TooltipSizePreferenceKey.self,
+                                    value: proxy.size
+                                )
+                            }
+                        }
+                        .offset(tooltipOffset(in: geo.size))
                 }
+            }
+            .onPreferenceChange(TooltipSizePreferenceKey.self) { size in
+                guard size.width > 0, size.height > 0 else { return }
+                tooltipSize = size
             }
             .clipped()
         }
+    }
+
+    /// Places the hover card in the nearest of the four quadrants around the
+    /// pointer while keeping the pointer itself clear. Candidates are clamped
+    /// into the pane, then the closest one that does not contain the pointer is
+    /// chosen, so edge cases stay close instead of jumping across the pane.
+    private func tooltipOffset(in bounds: CGSize) -> CGSize {
+        let gap: CGFloat = 18
+        let margin: CGFloat = 8
+        let width = min(tooltipSize.width, max(0, bounds.width - margin * 2))
+        let height = min(tooltipSize.height, max(0, bounds.height - margin * 2))
+        let maxX = max(margin, bounds.width - width - margin)
+        let maxY = max(margin, bounds.height - height - margin)
+
+        let candidatesX = [hoverPoint.x + gap, hoverPoint.x - gap - width]
+        let candidatesY = [hoverPoint.y + gap, hoverPoint.y - gap - height]
+        var closestValid: (rect: CGRect, distance: CGFloat)?
+        var closestAny: (rect: CGRect, distance: CGFloat)?
+
+        for rawX in candidatesX {
+            let x = min(max(rawX, margin), maxX)
+            for rawY in candidatesY {
+                let y = min(max(rawY, margin), maxY)
+                let rect = CGRect(x: x, y: y, width: width, height: height)
+                let dx = max(max(rect.minX - hoverPoint.x, 0), hoverPoint.x - rect.maxX)
+                let dy = max(max(rect.minY - hoverPoint.y, 0), hoverPoint.y - rect.maxY)
+                let distance = dx * dx + dy * dy
+                if closestAny == nil || distance < closestAny!.distance {
+                    closestAny = (rect, distance)
+                }
+                // Leave a small clearance for the card's shadow as well.
+                if !rect.insetBy(dx: -2, dy: -2).contains(hoverPoint),
+                   closestValid == nil || distance < closestValid!.distance {
+                    closestValid = (rect, distance)
+                }
+            }
+        }
+
+        let chosen = closestValid ?? closestAny
+        return CGSize(width: chosen?.rect.minX ?? margin,
+                      height: chosen?.rect.minY ?? margin)
     }
 
     /// A single click only selects a tile so its details can be inspected.
