@@ -66,7 +66,7 @@ SpaceAspire/
 | Ignored folders | `UserDefaults`: `ignoredFolderPaths` |
 | Preview mode | `UserDefaults`: `useSystemPreview` |
 | Cache settings | `UserDefaults`: `cacheEnabled`, `cacheLifetime` |
-| Scan snapshots | `~/Library/Caches/me.whynbnb.SpaceAspire/treemap/*.svc` |
+| Scan snapshots | `~/Library/Caches/me.whynbnb.SpaceAspire/treemap/*.svc` (newest kept; older files beyond 24 snapshots or 512 MB are pruned) |
 | Window frame and pane widths | `UserDefaults`: `SpaceAspireWindowFrame`, `sidebarWidth`, `inspectorWidth` |
 
 `marks.json` is plain JSON and can be backed up or moved directly.

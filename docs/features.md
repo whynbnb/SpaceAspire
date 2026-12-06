@@ -67,6 +67,7 @@ Every option can either inherit the app-wide value from **Settings → Display**
 - When no changes are detected, the cache is reused directly. Missing history or an expired cache falls back to a full scan.
 - Manual rescan (`⌘R`) and switching folders always perform a full scan.
 - Cache snapshots are stored per scan root and exclusion policy. Rules and display-only settings do not share the wrong cache.
+- The cache directory is bounded: the newest snapshot is always kept, and older snapshots are evicted beyond 24 files or 512 MB. Writes are serialized and coalesced so rapid rescans do not hold several trees in memory.
 - Use **Settings → Cache** to enable or disable caching, choose a lifetime (never, 1 hour, 6 hours, 1 day, 7 days; default 1 day), and clear the cache.
 
 ## Display and Appearance
