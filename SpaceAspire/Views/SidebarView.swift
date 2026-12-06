@@ -116,7 +116,7 @@ struct SidebarView: View {
         }
         .listStyle(.sidebar)
         .background(.regularMaterial)
-        .task { refreshExistingPaths() }
+        .onAppear { refreshExistingPaths() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshExistingPaths()
         }
