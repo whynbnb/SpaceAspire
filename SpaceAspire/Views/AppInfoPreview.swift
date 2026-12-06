@@ -10,38 +10,25 @@ struct AppInfoPreview: View {
     let onClose: () -> Void
 
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
-
-    private var appName: String {
-        FileManager.default.displayName(atPath: url.path)
-    }
-
-    private var icon: NSImage {
-        NSWorkspace.shared.icon(forFile: url.path)
-    }
-
-    private var info: [(String, String)] {
-        var result: [(String, String)] = []
-        if let bundle = Bundle(url: url) {
-            if let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                result.append((L("版本", "Version"), version))
-            }
-            if let identifier = bundle.object(forInfoDictionaryKey: "CFBundleIdentifier") as? String {
-                result.append(("Bundle ID", identifier))
-            }
-        }
-        result.append((L("路径", "Path"), url.path))
-        return result
-    }
+    @State private var appName = ""
+    @State private var icon: NSImage?
+    @State private var info: [(String, String)] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 16) {
-                Image(nsImage: icon)
-                    .resizable()
-                    .frame(width: 96, height: 96)
+                if let icon {
+                    Image(nsImage: icon)
+                        .resizable()
+                        .frame(width: 96, height: 96)
+                } else {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color.secondary.opacity(0.12))
+                        .frame(width: 96, height: 96)
+                }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(appName)
+                    Text(appName.isEmpty ? url.lastPathComponent : appName)
                         .font(.system(size: 20, weight: .semibold))
                     Text(L("应用程序", "Application"))
                         .font(.system(size: 12))
@@ -71,5 +58,25 @@ struct AppInfoPreview: View {
         }
         .padding(24)
         .frame(width: 480)
+        .onAppear { load() }
+    }
+
+    @MainActor
+    private func load() {
+        let path = url.path
+        appName = FileManager.default.displayName(atPath: path)
+        icon = NSWorkspace.shared.icon(forFile: path)
+
+        var result: [(String, String)] = []
+        if let bundle = Bundle(url: url) {
+            if let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                result.append((L("版本", "Version"), version))
+            }
+            if let identifier = bundle.object(forInfoDictionaryKey: "CFBundleIdentifier") as? String {
+                result.append(("Bundle ID", identifier))
+            }
+        }
+        result.append((L("路径", "Path"), path))
+        info = result
     }
 }

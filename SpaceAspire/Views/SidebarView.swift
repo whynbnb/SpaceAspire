@@ -15,6 +15,7 @@ struct SidebarView: View {
     let onSelectRule: (ScanRuleGroup) -> Void
 
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
+    @State private var existingPaths: Set<String> = []
 
     var body: some View {
         List {
@@ -60,7 +61,7 @@ struct SidebarView: View {
                                 Image(systemName: "checkmark")
                                     .font(.system(size: 9, weight: .bold))
                                     .foregroundStyle(.secondary)
-                            } else if !directoryExists(location.url.path) {
+                            } else if !existingPaths.contains(location.url.path) {
                                 Image(systemName: "questionmark.circle")
                                     .font(.system(size: 9))
                                     .foregroundStyle(.tertiary)
@@ -115,6 +116,10 @@ struct SidebarView: View {
         }
         .listStyle(.sidebar)
         .background(.regularMaterial)
+        .task { refreshExistingPaths() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refreshExistingPaths()
+        }
     }
 
     private func isCurrentRoot(_ location: QuickLocation) -> Bool {
@@ -126,9 +131,16 @@ struct SidebarView: View {
         return PathUtils.canonical(current.url.path) == PathUtils.canonical(location.url.path)
     }
 
-    private func directoryExists(_ path: String) -> Bool {
-        var isDirectory: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+    private func refreshExistingPaths() {
+        var paths = Set<String>()
+        for location in QuickLocation.appData {
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: location.url.path, isDirectory: &isDirectory),
+               isDirectory.boolValue {
+                paths.insert(location.url.path)
+            }
+        }
+        existingPaths = paths
     }
 
 }

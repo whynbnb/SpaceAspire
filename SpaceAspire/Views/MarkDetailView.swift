@@ -10,10 +10,41 @@ struct MarkDetailView: View {
     @State private var noteText: String
     @State private var tag: MarkTag
     @State private var isPinned: Bool
+    @State private var info: PathInfo
     @State private var showSaved = false
     @State private var showCopied = false
     @State private var confirmRemove = false
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
+
+    private struct PathInfo {
+        let exists: Bool
+        let isDirectory: Bool
+        let fileSize: Int64?
+        let displayName: String
+
+        init(path: String?) {
+            guard let path, !path.isEmpty else {
+                self.exists = false
+                self.isDirectory = false
+                self.fileSize = nil
+                self.displayName = ""
+                return
+            }
+
+            var directory: ObjCBool = false
+            let exists = FileManager.default.fileExists(atPath: path, isDirectory: &directory)
+            self.exists = exists
+            self.isDirectory = exists && directory.boolValue
+            self.displayName = PathUtils.displayName(for: path)
+            if exists, !directory.boolValue,
+               let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.totalFileAllocatedSizeKey]),
+               let size = values.totalFileAllocatedSize {
+                self.fileSize = Int64(size)
+            } else {
+                self.fileSize = nil
+            }
+        }
+    }
 
     init(path: String?, notes: NoteStore, onScanHere: @escaping (URL) -> Void) {
         self.path = path
@@ -26,6 +57,7 @@ struct MarkDetailView: View {
         _noteText = State(initialValue: existing?.note ?? "")
         _tag = State(initialValue: existing?.tag ?? .blue)
         _isPinned = State(initialValue: existing?.isPinned ?? false)
+        _info = State(initialValue: PathInfo(path: canonical))
     }
 
     var body: some View {
@@ -67,7 +99,7 @@ struct MarkDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header(path: path)
 
-                if exists(path) || isMarked(path) {
+                if info.exists || isMarked(path) {
                     markEditor(path: path)
                 } else {
                     missingInfo(path: path)
@@ -96,13 +128,13 @@ struct MarkDetailView: View {
 
     private func header(path: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: isDirectory(path) ? "folder.fill" : "doc.fill")
+            Image(systemName: info.isDirectory ? "folder.fill" : "doc.fill")
                 .font(.system(size: 26, weight: .regular))
-                .foregroundStyle(isDirectory(path) ? Color.accentColor : Color.secondary)
+                .foregroundStyle(info.isDirectory ? Color.accentColor : Color.secondary)
                 .frame(width: 32, height: 32)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(PathUtils.displayName(for: path))
+                Text(info.displayName)
                     .font(.system(size: 15, weight: .semibold))
                     .lineLimit(1)
                 Text(PathUtils.abbreviated(path))
@@ -120,7 +152,7 @@ struct MarkDetailView: View {
     @ViewBuilder
     private func markEditor(path: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            if !exists(path) {
+            if !info.exists {
                 Label(L("路径当前不存在（可能已被删除或尚未创建），标记和备注仍会保留。",
                         "This path no longer exists (it may have been deleted or not created yet). The mark and note will be kept."),
                       systemImage: "exclamationmark.triangle.fill")
@@ -129,7 +161,7 @@ struct MarkDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if !isDirectory(path), exists(path), let size = fileSize(path) {
+            if !info.isDirectory, info.exists, let size = info.fileSize {
                 HStack(spacing: 6) {
                     Image(systemName: "doc.fill")
                         .foregroundStyle(.secondary)
@@ -328,7 +360,7 @@ struct MarkDetailView: View {
             Label(L("扫描此目录", "Scan This Folder"), systemImage: "scope")
         }
         .buttonStyle(.bordered)
-        .disabled(!exists(path))
+        .disabled(!info.exists)
     }
 
     private func save(path: String) {
@@ -352,20 +384,5 @@ struct MarkDetailView: View {
 
     private func isMarked(_ path: String) -> Bool {
         notes.mark(for: path) != nil
-    }
-
-    private func exists(_ path: String) -> Bool {
-        FileManager.default.fileExists(atPath: path)
-    }
-
-    private func isDirectory(_ path: String) -> Bool {
-        var isDirectory: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
-    }
-
-    private func fileSize(_ path: String) -> Int64? {
-        guard let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.totalFileAllocatedSizeKey]),
-              let size = values.totalFileAllocatedSize else { return nil }
-        return Int64(size)
     }
 }
