@@ -12,7 +12,20 @@ struct AppInfoPreview: View {
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
     @State private var appName = ""
     @State private var icon: NSImage?
-    @State private var info: [(String, String)] = []
+    @State private var version: String?
+    @State private var bundleID: String?
+
+    private var infoRows: [(String, String)] {
+        var rows: [(String, String)] = []
+        if let version {
+            rows.append((L("版本", "Version"), version))
+        }
+        if let bundleID {
+            rows.append(("Bundle ID", bundleID))
+        }
+        rows.append((L("路径", "Path"), url.path))
+        return rows
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -38,7 +51,7 @@ struct AppInfoPreview: View {
 
             Divider()
 
-            ForEach(info, id: \.0) { key, value in
+            ForEach(infoRows, id: \.0) { key, value in
                 HStack(alignment: .top, spacing: 12) {
                     Text(key)
                         .frame(width: 72, alignment: .trailing)
@@ -67,16 +80,12 @@ struct AppInfoPreview: View {
         appName = FileManager.default.displayName(atPath: path)
         icon = NSWorkspace.shared.icon(forFile: path)
 
-        var result: [(String, String)] = []
         if let bundle = Bundle(url: url) {
-            if let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                result.append((L("版本", "Version"), version))
-            }
-            if let identifier = bundle.object(forInfoDictionaryKey: "CFBundleIdentifier") as? String {
-                result.append(("Bundle ID", identifier))
-            }
+            version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            bundleID = bundle.object(forInfoDictionaryKey: "CFBundleIdentifier") as? String
+        } else {
+            version = nil
+            bundleID = nil
         }
-        result.append((L("路径", "Path"), path))
-        info = result
     }
 }
