@@ -147,6 +147,7 @@ struct PaneDivider: View {
     let onCommit: () -> Void
 
     @State private var startWidth: CGFloat?
+    @State private var isHovering = false
 
     var body: some View {
         Divider()
@@ -155,9 +156,17 @@ struct PaneDivider: View {
                     .frame(width: 9)
                     .contentShape(Rectangle())
                     .onHover { inside in
-                        if inside {
+                        if inside, !isHovering {
+                            isHovering = true
                             NSCursor.resizeLeftRight.push()
-                        } else {
+                        } else if !inside, isHovering {
+                            isHovering = false
+                            NSCursor.pop()
+                        }
+                    }
+                    .onDisappear {
+                        if isHovering {
+                            isHovering = false
                             NSCursor.pop()
                         }
                     }
@@ -181,6 +190,7 @@ struct PaneDivider: View {
 
 struct WidthSaver: View {
     let key: String
+    @State private var saveTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { proxy in
@@ -190,8 +200,22 @@ struct WidthSaver: View {
                     save(proxy.size.width)
                 }
                 .onChange(of: proxy.size.width) { _, width in
-                    save(width)
+                    scheduleSave(width)
                 }
+                .onDisappear {
+                    saveTask?.cancel()
+                }
+        }
+    }
+
+    private func scheduleSave(_ width: CGFloat) {
+        guard width > 100 else { return }
+        saveTask?.cancel()
+        let key = key
+        saveTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            UserDefaults.standard.set(Double(width), forKey: key)
         }
     }
 
