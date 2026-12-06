@@ -278,6 +278,9 @@ struct ContentView: View {
                 }
             }
         }
+        .onDisappear {
+            explorer.cancelScan()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .spaceAspireRescanRequested)) { note in
             ruleGroups = ScanRuleStore.groups
             selectedRuleID = ScanRuleStore.selectedGroupID

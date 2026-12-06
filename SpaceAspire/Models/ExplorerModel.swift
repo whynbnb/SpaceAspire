@@ -19,6 +19,8 @@ final class ExplorerModel: ObservableObject {
     @Published var errorMessage: String?
 
     private var scanTask: Task<Void, Never>?
+    private var cacheLoadTask: Task<ScanCache.CachedScan?, Never>?
+    private var journalTask: Task<(ScanJournal?, ScanChanges?), Never>?
     private var scanID = UUID()
     private var presentationEvaluator: ScanRuleEvaluator?
 
@@ -50,6 +52,10 @@ final class ExplorerModel: ObservableObject {
         }
 
         scanTask?.cancel()
+        cacheLoadTask?.cancel()
+        journalTask?.cancel()
+        cacheLoadTask = nil
+        journalTask = nil
         let id = UUID()
         scanID = id
         let target = scanRoot
@@ -90,9 +96,12 @@ final class ExplorerModel: ObservableObject {
             // Put the previous snapshot on screen before applying any live batches.
             var cached: ScanCache.CachedScan?
             if loadCache {
-                cached = await Task.detached(priority: .utility) {
+                let task = Task.detached(priority: .utility) {
                     ScanCache.load(root: target, policy: effectivePolicy)
-                }.value
+                }
+                self?.cacheLoadTask = task
+                cached = await task.value
+                self?.cacheLoadTask = nil
                 guard let self, self.scanID == id, !Task.isCancelled else { return }
                 if let cached {
                     self.showTree(cached.node, animate: false)
@@ -104,17 +113,22 @@ final class ExplorerModel: ObservableObject {
 
             let startedAt = Date()
             let previous = cached?.expired == false ? cached?.checkpoint : nil
-            let journal = await Task.detached(priority: .utility) { () -> (ScanJournal?, ScanChanges?) in
+            let journalTask = Task.detached(priority: .utility) { () -> (ScanJournal?, ScanChanges?) in
+                guard !Task.isCancelled else { return (nil, nil) }
                 guard ScanCache.isEnabled, let journal = ScanJournal(root: target, policy: effectivePolicy) else {
                     return (nil, nil)
                 }
                 guard let previous else { return (journal, nil) }
                 let changes = await journal.changes(since: previous, root: target, policy: effectivePolicy)
+                guard !Task.isCancelled else { return (nil, nil) }
                 return (journal, changes?.needsFullWalk("") == true ? nil : changes)
-            }.value
-            guard self?.scanID == id, !Task.isCancelled else { return }
+            }
+            self?.journalTask = journalTask
+            let journal = await journalTask.value
+            self?.journalTask = nil
+            guard let self, self.scanID == id, !Task.isCancelled else { return }
             let (cursor, changes) = journal
-            self?.isIncrementalScan = changes != nil
+            self.isIncrementalScan = changes != nil
             let result = await DiskScanner.scan(
                 root: target,
                 policy: effectivePolicy,
@@ -125,7 +139,7 @@ final class ExplorerModel: ObservableObject {
                 onPartial: live ? partialHandler : nil
             )
 
-            guard let self, self.scanID == id, !Task.isCancelled else { return }
+            guard self.scanID == id, !Task.isCancelled else { return }
             self.isScanning = false
             if let result {
                 self.showTree(result.node, animate: live && self.root != nil)
@@ -181,7 +195,11 @@ final class ExplorerModel: ObservableObject {
 
     func cancelScan() {
         scanTask?.cancel()
+        cacheLoadTask?.cancel()
+        journalTask?.cancel()
         scanTask = nil
+        cacheLoadTask = nil
+        journalTask = nil
         scanID = UUID()
         isScanning = false
         isIncrementalScan = false
