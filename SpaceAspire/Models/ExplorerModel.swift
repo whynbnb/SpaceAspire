@@ -172,17 +172,15 @@ final class ExplorerModel: ObservableObject {
         var refreshedStack: [DiskNode] = []
         var current = node
         for folder in stack {
-            let folderPath = PathUtils.canonical(folder.id)
             guard let fresh = current.children.first(where: {
-                $0.isDirectory && PathUtils.canonical($0.id) == folderPath
+                $0.isDirectory && $0.path == folder.path
             }) else { break }
             refreshedStack.append(fresh)
             current = fresh
         }
 
-        let selectedPath = selectedNode.map { PathUtils.canonical($0.id) }
-        let selection = selectedPath.flatMap { path in
-            current.children.first { PathUtils.canonical($0.id) == path }
+        let selection = selectedNode.flatMap { selected in
+            current.children.first { $0.path == selected.path }
         } ?? current
         let animation = animate ? Animation.spring(response: 0.42, dampingFraction: 0.82, blendDuration: 0.15) : nil
         withAnimation(animation) {
@@ -246,25 +244,28 @@ final class ExplorerModel: ObservableObject {
     func navigateIfAvailable(path: String) -> Bool {
         guard let root else { return false }
         let key = PathUtils.canonical(path)
-        guard let hit = Self.find(path: key, in: root, trail: []) else { return false }
-        stack = hit.trail
-        selectedNode = hit.node
+        var trail: [DiskNode] = []
+        guard let hit = Self.find(path: key, in: root, trail: &trail) else { return false }
+        stack = trail
+        selectedNode = hit
         return true
     }
 
     private static func find(
         path: String,
         in node: DiskNode,
-        trail: [DiskNode]
-    ) -> (node: DiskNode, trail: [DiskNode])? {
+        trail: inout [DiskNode]
+    ) -> DiskNode? {
         if node.path == path {
-            return (node, trail)
+            return node
         }
         guard node.isDirectory else { return nil }
         for child in node.children {
-            if let hit = find(path: path, in: child, trail: trail + [child]) {
+            trail.append(child)
+            if let hit = find(path: path, in: child, trail: &trail) {
                 return hit
             }
+            trail.removeLast()
         }
         return nil
     }
