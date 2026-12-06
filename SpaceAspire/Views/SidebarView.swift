@@ -148,6 +148,7 @@ struct SidebarView: View {
                     .buttonStyle(.borderless)
                     .help(L("添加到左侧栏…", "Add to Sidebar…"))
                 }
+                .padding(.trailing, 6)
             }
 
             if !pinnedDirectories.paths.isEmpty {
@@ -203,6 +204,7 @@ struct SidebarView: View {
                     .buttonStyle(.borderless)
                     .help(L("添加规则组", "Add rule group"))
                 }
+                .padding(.trailing, 6)
             }
 
         }
