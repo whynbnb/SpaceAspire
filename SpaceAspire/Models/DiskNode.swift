@@ -77,4 +77,12 @@ struct DiskNode: Identifiable, Hashable, Sendable, Codable {
     var visibleChildren: [DiskNode] {
         children.filter { $0.size > 0 }
     }
+
+    var visibleChildCount: Int {
+        children.reduce(0) { $1.size > 0 ? $0 + 1 : $0 }
+    }
+
+    var hasVisibleChildren: Bool {
+        children.contains { $0.size > 0 }
+    }
 }

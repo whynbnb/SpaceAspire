@@ -106,11 +106,11 @@ struct StatusBarView: View {
                     .foregroundStyle(explorer.isCacheExpired ? Color.orange : Color.secondary)
                     .fixedSize()
                 if let node = explorer.current {
-                    Text("· \(node.visibleChildren.count) \(L("项可显示", "items shown")) · \(L("共", "total")) \(node.sizeString)")
+                    Text("· \(node.visibleChildCount) \(L("项可显示", "items shown")) · \(L("共", "total")) \(node.sizeString)")
                         .monospacedDigit()
                 }
             } else if let node = explorer.current {
-                Text("\(node.visibleChildren.count) \(L("项可显示", "items shown")) · \(L("共", "total")) \(node.sizeString)")
+                Text("\(node.visibleChildCount) \(L("项可显示", "items shown")) · \(L("共", "total")) \(node.sizeString)")
                     .monospacedDigit()
                 if node.hiddenBytes > 0 {
                     Text(L("· 另有小文件 \(node.hiddenBytes.fileSizeString)",

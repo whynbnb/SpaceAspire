@@ -350,7 +350,7 @@ struct ScanRuleEvaluator: Sendable {
         let totalFiles = matches.reduce(0) { $0 + $1.fileCount }
         matches.sort { lhs, rhs in
             if lhs.size == rhs.size {
-                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+                return lhs.name < rhs.name
             }
             return lhs.size > rhs.size
         }

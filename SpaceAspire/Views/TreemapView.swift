@@ -64,13 +64,18 @@ enum TreemapLayout {
         budget: inout Int,
         result: inout [TreemapTile]
     ) {
-        let sorted = node.children
-            .filter { $0.size > 0 }
-            .sorted { $0.size > $1.size }
-        guard !sorted.isEmpty else { return }
-
         let childLimit = depth == 0 ? limit : nestedChildLimit
-        let visible = Array(sorted.prefix(childLimit))
+        // The scanner and cache decoder keep children sorted by size, so the
+        // layout only needs to collect the positive-size prefix instead of
+        // filtering and re-sorting the whole array on every pass.
+        var visible: [DiskNode] = []
+        visible.reserveCapacity(min(childLimit, node.children.count))
+        for child in node.children where child.size > 0 {
+            visible.append(child)
+            if visible.count == childLimit { break }
+        }
+        guard !visible.isEmpty else { return }
+
         let ignoredSet = applyIgnored ? ignoredPaths : []
         let ignoredCount = visible.reduce(0) { $0 + (ignoredSet.contains($1.id) ? 1 : 0) }
         let normalTotal = visible.reduce(CGFloat(0)) { partial, child in
@@ -82,42 +87,49 @@ enum TreemapLayout {
         let ignoredWeightEach = ignoredCount > 0
             ? (normalTotal > 0 ? normalTotal * 0.08 / CGFloat(ignoredCount) : 1)
             : 0
-        let weighted = visible.map { child -> (node: DiskNode, weight: CGFloat) in
-            let ignored = ignoredSet.contains(child.id)
-            let weight: CGFloat
-            if ignored {
-                weight = normalTotal > 0
-                    ? min(CGFloat(child.size), max(1, ignoredWeightEach))
-                    : 1
-            } else {
-                weight = max(1, CGFloat(child.size))
+        let weighted: [(node: DiskNode, weight: CGFloat)]
+        if ignoredCount == 0 {
+            // Without ignored folders the size order is already correct.
+            weighted = visible.map { ($0, max(1, CGFloat($0.size))) }
+        } else {
+            weighted = visible.map { child -> (node: DiskNode, weight: CGFloat) in
+                let ignored = ignoredSet.contains(child.id)
+                let weight: CGFloat
+                if ignored {
+                    weight = normalTotal > 0
+                        ? min(CGFloat(child.size), max(1, ignoredWeightEach))
+                        : 1
+                } else {
+                    weight = max(1, CGFloat(child.size))
+                }
+                return (child, weight)
+            }.sorted { lhs, rhs in
+                if lhs.weight == rhs.weight {
+                    return lhs.node.name < rhs.node.name
+                }
+                return lhs.weight > rhs.weight
             }
-            return (child, weight)
-        }.sorted { lhs, rhs in
-            if lhs.weight == rhs.weight {
-                return lhs.node.name.localizedStandardCompare(rhs.node.name) == .orderedAscending
-            }
-            return lhs.weight > rhs.weight
         }
         let totalWeight = weighted.reduce(CGFloat(0)) { $0 + $1.weight }
         guard totalWeight > 0 else { return }
 
-        var items = weighted.map {
+        let items = weighted.map {
             Item(node: $0.node, area: $0.weight / totalWeight * rect.width * rect.height)
         }
 
         var placements: [TreemapTile] = []
         var free = rect
         var row: [Item] = []
+        var itemIndex = 0
 
-        while !items.isEmpty {
+        while itemIndex < items.count {
             guard free.width > 0.5, free.height > 0.5 else { break }
-            let next = items[0]
+            let next = items[itemIndex]
             let side = min(free.width, free.height)
 
             if row.isEmpty || worst(row + [next], side: side) <= worst(row, side: side) {
                 row.append(next)
-                items.removeFirst()
+                itemIndex += 1
             } else {
                 free = place(row: row, in: free, result: &placements)
                 row = []
@@ -143,7 +155,7 @@ enum TreemapLayout {
             let canRecurse = recursive && depth < maximumDepth && budget > 0
                 && placement.node.isDirectory
                 && !(applyIgnored && isIgnored)
-                && !placement.node.visibleChildren.isEmpty
+                && placement.node.hasVisibleChildren
                 && proposedHeader > 0
                 && contentRect.width >= 48
                 && contentRect.height >= 34

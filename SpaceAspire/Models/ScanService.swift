@@ -226,7 +226,7 @@ enum DiskScanner {
 
         children.sort { lhs, rhs in
             if lhs.size == rhs.size {
-                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+                return lhs.name < rhs.name
             }
             return lhs.size > rhs.size
         }
@@ -404,7 +404,7 @@ enum DiskScanner {
         if pendingFiles > 0 { shared.add(files: pendingFiles, bytes: pendingBytes, slot: slot) }
         if hasHardLinks { shared.recordHardLinks(in: path) }
         children.sort { lhs, rhs in
-            if lhs.size == rhs.size { return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending }
+            if lhs.size == rhs.size { return lhs.name < rhs.name }
             return lhs.size > rhs.size
         }
         return DiskNode(url: url, name: name, isDirectory: true, size: totalSize, fileCount: totalFiles,
