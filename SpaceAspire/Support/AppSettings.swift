@@ -60,24 +60,75 @@ enum AppSettings {
 }
 
 enum AppLocalization {
+    private final class Cache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var english: Bool?
+        private var locale: Locale?
+
+        func isEnglish(_ language: AppLanguage) -> Bool {
+            lock.lock()
+            if let english {
+                lock.unlock()
+                return english
+            }
+            lock.unlock()
+
+            let value: Bool
+            switch language {
+            case .english:
+                value = true
+            case .chinese:
+                value = false
+            case .system:
+                value = !(Locale.preferredLanguages.first ?? "en").hasPrefix("zh")
+            }
+
+            lock.lock()
+            english = value
+            lock.unlock()
+            return value
+        }
+
+        func locale(isEnglish: Bool) -> Locale {
+            lock.lock()
+            if let locale {
+                lock.unlock()
+                return locale
+            }
+            lock.unlock()
+
+            let value = Locale(identifier: isEnglish ? "en_US" : "zh_CN")
+            lock.lock()
+            locale = value
+            lock.unlock()
+            return value
+        }
+
+        func invalidate() {
+            lock.lock()
+            english = nil
+            locale = nil
+            lock.unlock()
+        }
+    }
+
+    private static let cache = Cache()
+
     static var language: AppLanguage {
         AppLanguage(rawValue: UserDefaults.standard.string(forKey: AppSettings.languageKey) ?? "")
             ?? .system
     }
 
     static var isEnglish: Bool {
-        switch language {
-        case .english:
-            true
-        case .chinese:
-            false
-        case .system:
-            !(Locale.preferredLanguages.first ?? "en").hasPrefix("zh")
-        }
+        cache.isEnglish(language)
     }
 
     static var locale: Locale {
-        Locale(identifier: isEnglish ? "en_US" : "zh_CN")
+        cache.locale(isEnglish: isEnglish)
+    }
+
+    static func invalidate() {
+        cache.invalidate()
     }
 }
 
@@ -103,9 +154,15 @@ struct AppThemeModifier: ViewModifier {
         content
             .preferredColorScheme(theme.colorScheme)
             .environment(\.locale, AppLocalization.locale)
-            .onAppear { apply() }
+            .onAppear {
+                AppLocalization.invalidate()
+                apply()
+            }
             .onChange(of: themeRaw) { _, _ in apply() }
-            .onChange(of: languageRaw) { _, _ in apply() }
+            .onChange(of: languageRaw) { _, _ in
+                AppLocalization.invalidate()
+                apply()
+            }
     }
 
     @MainActor
