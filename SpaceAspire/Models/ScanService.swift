@@ -46,6 +46,7 @@ enum DiskScanner {
             return ScanResult(node: cachedRoot, retryPaths: [], hardLinkPaths: [])
         }
         let rootURL = root.resolvingSymlinksInPath().standardizedFileURL
+        let rootPath = PathUtils.canonical(rootURL.path)
         let rootName = displayName(for: rootURL)
         let shared = SharedState(trackHardLinks: trackHardLinks, progress: progress)
         let rootFilter = policy.children(of: rootURL.path)
@@ -73,7 +74,7 @@ enum DiskScanner {
             let isDirectory = values.isDirectory == true
             if !isDirectory, shared.shouldRecheck(values) { rootHasHardLinks = true }
             let size = isDirectory ? 0 : Int64(values.totalFileAllocatedSize ?? 0)
-            slots.append(DiskNode(path: joining(rootURL.path, name), name: name,
+            slots.append(DiskNode(path: joining(rootPath, name), name: name,
                                   isDirectory: isDirectory, size: size,
                                   fileCount: isDirectory ? 0 : 1))
         }
@@ -86,7 +87,7 @@ enum DiskScanner {
         let baselines = slots.map { $0.isDirectory ? cachedDirectories[$0.name] ?? $0 : $0 }
 
         if let onPartial, cachedRoot == nil, !Task.isCancelled,
-           let initial = partialRoot(url: rootURL, name: rootName, from: slots,
+           let initial = partialRoot(path: rootPath, name: rootName, from: slots,
                                      hasPendingDirectories: slots.contains(where: \.isDirectory)) {
             await onPartial(initial)
         }
@@ -171,7 +172,7 @@ enum DiskScanner {
                                     hiddenBytes: baseline.hiddenBytes
                                 )
                             }
-                            if let partial = partialRoot(url: rootURL, name: rootName, from: nodes,
+                            if let partial = partialRoot(path: rootPath, name: rootName, from: nodes,
                                                          hasPendingDirectories: hasPendingDirectories) {
                                 await onPartial(partial)
                             }
@@ -187,7 +188,7 @@ enum DiskScanner {
         }
 
         if Task.isCancelled { return nil }
-        return ScanResult(node: buildRoot(url: rootURL, name: rootName, from: results), retryPaths: shared.retryPaths,
+        return ScanResult(node: buildRoot(path: rootPath, name: rootName, from: results), retryPaths: shared.retryPaths,
                           hardLinkPaths: shared.hardLinkPaths)
     }
 
@@ -197,9 +198,9 @@ enum DiskScanner {
     }
 
     private static func partialRoot(
-        url: URL, name: String, from nodes: [DiskNode], hasPendingDirectories: Bool
+        path: String, name: String, from nodes: [DiskNode], hasPendingDirectories: Bool
     ) -> DiskNode? {
-        let root = buildRoot(url: url, name: name, from: nodes)
+        let root = buildRoot(path: path, name: name, from: nodes)
         // A lone small file should not fill the whole map while directories
         // have yet to report any bytes. A completed scan may genuinely have one tile.
         if hasPendingDirectories, root.visibleChildCount == 1,
@@ -212,7 +213,7 @@ enum DiskScanner {
 
     /// Builds a root node from the top-level entries collected so far.
     private static func buildRoot(
-        url: URL,
+        path: String,
         name: String,
         from nodes: [DiskNode]
     ) -> DiskNode {
@@ -237,7 +238,7 @@ enum DiskScanner {
 
         let childBytes = children.reduce(Int64(0)) { $0 + $1.size }
         return DiskNode(
-            path: url.path,
+            path: path,
             name: name,
             isDirectory: true,
             size: totalSize,
