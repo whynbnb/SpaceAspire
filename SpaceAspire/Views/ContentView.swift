@@ -116,7 +116,7 @@ struct ContentView: View {
             )
 
             Divider()
-            StatusBarView(explorer: explorer)
+            StatusBarView(explorer: explorer, progress: explorer.progress)
         }
     }
 

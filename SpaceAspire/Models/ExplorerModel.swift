@@ -9,9 +9,8 @@ final class ExplorerModel: ObservableObject {
     @Published private(set) var selectedNode: DiskNode?
     @Published private(set) var isScanning = false
     @Published private(set) var isIncrementalScan = false
-    @Published private(set) var scannedFiles = 0
-    @Published private(set) var scannedBytes: Int64 = 0
     @Published private(set) var lastScanDuration: TimeInterval = 0
+    let progress = ScanProgressStore()
     /// True until the displayed snapshot has been fully refreshed.
     @Published private(set) var isShowingCachedData = false
     @Published private(set) var cacheCreatedAt: Date?
@@ -61,8 +60,7 @@ final class ExplorerModel: ObservableObject {
         root = nil
         stack = []
         selectedNode = nil
-        scannedFiles = 0
-        scannedBytes = 0
+        progress.reset()
         lastScanDuration = 0
         isShowingCachedData = false
         cacheCreatedAt = nil
@@ -75,10 +73,8 @@ final class ExplorerModel: ObservableObject {
 
         let progressHandler: @Sendable (ScanProgress) -> Void = { [weak self] progress in
             Task { @MainActor in
-                guard let self, self.scanID == id, self.isScanning,
-                      progress.files > self.scannedFiles else { return }
-                self.scannedFiles = progress.files
-                self.scannedBytes = progress.bytes
+                guard let self, self.scanID == id, self.isScanning else { return }
+                self.progress.apply(progress)
             }
         }
         let partialHandler: @Sendable (DiskNode) async -> Void = { @MainActor [weak self] partial in

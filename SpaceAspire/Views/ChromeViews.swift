@@ -75,6 +75,7 @@ struct BreadcrumbBar: View {
 
 struct StatusBarView: View {
     @ObservedObject var explorer: ExplorerModel
+    @ObservedObject var progress: ScanProgressStore
 
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
@@ -83,7 +84,7 @@ struct StatusBarView: View {
             if explorer.isScanning {
                 ProgressView()
                     .controlSize(.small)
-                Text("\(explorer.isIncrementalScan ? L("增量扫描中", "Incremental scan") : L("扫描中", "Scanning")) · \(explorer.scannedFiles.formatted()) \(L("个文件", "files")) · \(explorer.scannedBytes.scanProgressSizeString)")
+                Text("\(explorer.isIncrementalScan ? L("增量扫描中", "Incremental scan") : L("扫描中", "Scanning")) · \(progress.files.formatted()) \(L("个文件", "files")) · \(progress.bytes.scanProgressSizeString)")
                     .monospacedDigit()
                     .fixedSize()
                 if explorer.isShowingCachedData {
