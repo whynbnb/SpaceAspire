@@ -57,6 +57,15 @@ enum AppSettings {
     static let recursiveDisplayKey = "recursiveTreemap"
     static let ignoredDisplayKey = "showIgnoredFolders"
     static let paletteKey = "treemapPalette"
+    static let animationsKey = "animationsEnabled"
+
+    /// Animations are on by default and can be disabled for users who prefer
+    /// instant updates or are sensitive to motion.
+    static var animationsEnabled: Bool {
+        let defaults = UserDefaults.standard
+        return defaults.object(forKey: animationsKey) == nil
+            || defaults.bool(forKey: animationsKey)
+    }
 }
 
 enum AppLocalization {

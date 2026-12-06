@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage("skipSensitivePaths") private var skipSensitive = true
     @AppStorage("customExcludedPaths") private var customExclusions = ""
     @AppStorage("liveTreemap") private var liveTreemap = true
+    @AppStorage(AppSettings.animationsKey) private var animationsEnabled = true
     @AppStorage(AppSettings.recursiveDisplayKey) private var recursiveTreemap = true
     @AppStorage(AppSettings.paletteKey) private var palette = TreemapPalette.family.rawValue
     @AppStorage("useSystemPreview") private var useSystemPreview = false
@@ -230,6 +231,12 @@ struct SettingsView: View {
             Toggle(L("扫描时动态显示色块", "Show tiles progressively while scanning"), isOn: $liveTreemap)
             Text(L("开启后，色块会随扫描进度分批更新。有缓存时先显示上次的结果，随后平滑更新。扫描期间仍可进入目录和预览。",
                    "When enabled, tiles update in batches as the scan progresses. If a cache exists, the previous result appears first and then refreshes smoothly. You can still browse and preview while scanning."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Toggle(L("启用动画", "Enable animations"), isOn: $animationsEnabled)
+            Text(L("控制扫描过程中的色块更新、侧栏切换等界面过渡。关闭后更新会立即完成，不再播放动画。",
+                   "Controls tile updates while scanning and interface transitions such as the inspector. When disabled, updates complete immediately without animation."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

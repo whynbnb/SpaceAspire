@@ -72,7 +72,8 @@ struct ScanRuleDisplayEditor: View {
             Spacer(minLength: 8)
 
             Button(L("全部继承", "Reset to App Settings")) {
-                withAnimation(.easeInOut(duration: 0.15)) {
+                withAnimation(AppSettings.animationsEnabled
+                              ? .easeInOut(duration: 0.15) : nil) {
                     display = ScanRuleDisplaySettings()
                 }
             }

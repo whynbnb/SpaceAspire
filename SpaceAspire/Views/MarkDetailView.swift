@@ -376,12 +376,14 @@ struct MarkDetailView: View {
             tag: tag,
             isPinned: isPinned
         )
-        withAnimation(.easeOut(duration: 0.15)) {
+        withAnimation(AppSettings.animationsEnabled
+                      ? .easeOut(duration: 0.15) : nil) {
             showSaved = true
         }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(AppSettings.animationsEnabled
+                          ? .easeOut(duration: 0.2) : nil) {
                 showSaved = false
             }
         }

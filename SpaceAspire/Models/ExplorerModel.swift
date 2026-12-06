@@ -186,7 +186,9 @@ final class ExplorerModel: ObservableObject {
         let selection = selectedNode.flatMap { selected in
             current.children.first { $0.path == selected.path }
         } ?? current
-        let animation = animate ? Animation.spring(response: 0.42, dampingFraction: 0.82, blendDuration: 0.15) : nil
+        let animation = animate && AppSettings.animationsEnabled
+            ? Animation.spring(response: 0.42, dampingFraction: 0.82, blendDuration: 0.15)
+            : nil
         withAnimation(animation) {
             root = node
             if !stack.isEmpty { stack = refreshedStack }

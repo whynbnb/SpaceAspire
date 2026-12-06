@@ -218,7 +218,8 @@ struct ContentView: View {
 
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.18)) {
+                    withAnimation(AppSettings.animationsEnabled
+                                  ? .easeInOut(duration: 0.18) : nil) {
                         inspectorVisible.toggle()
                     }
                 } label: {
