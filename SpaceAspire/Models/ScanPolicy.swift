@@ -131,21 +131,26 @@ struct ScanPolicy: Sendable {
     /// Apple media service paths that trigger Music/Photos TCC prompts when
     /// merely listed. Matched by component prefixes so extension suffixes
     /// such as `.MusicCacheExtension` are covered.
+    ///
+    /// The markers are stored lowercase and the path is lowercased once.
+    /// `localizedCaseInsensitiveContains` loads the ICU locale cache, which
+    /// costs tens of megabytes for a check on ASCII identifiers.
     private static let mediaMarkers = [
-        "com.apple.Music",
-        "com.apple.iTunes",
-        "com.apple.Photos",
+        "com.apple.music",
+        "com.apple.itunes",
+        "com.apple.photos",
         "com.apple.photolibraryd",
-        "com.apple.MediaPlayback",
-        "com.apple.AMPLibraryAgent",
-        "com.apple.PhotoLibrary",
+        "com.apple.mediaplayback",
+        "com.apple.amplibraryagent",
+        "com.apple.photolibrary",
         "com.apple.musiclibrary",
-        "com.apple.iCloudLibrary"
+        "com.apple.icloudlibrary"
     ]
 
     private static func isMediaService(_ path: String) -> Bool {
-        path.localizedCaseInsensitiveContains("com.apple.")
-            && mediaMarkers.contains { path.localizedCaseInsensitiveContains($0) }
+        let lowered = path.lowercased()
+        guard lowered.contains("com.apple.") else { return false }
+        return mediaMarkers.contains { lowered.contains($0) }
     }
 
     private static let homeMediaByParent: [String: [String]] = {
