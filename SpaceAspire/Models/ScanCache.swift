@@ -44,7 +44,7 @@ enum ScanCache {
         let path = PathUtils.canonical(root.standardizedFileURL.path)
         guard let data = try? Data(contentsOf: fileURL(path: path, policy: policy)) else { return nil }
 
-        var reader = ByteReader(bytes: Array(data))
+        var reader = ByteReader(bytes: data)
         guard reader.u8() == magic[0],
               reader.u8() == magic[1],
               reader.u8() == magic[2],
@@ -373,13 +373,13 @@ private struct ByteWriter {
 }
 
 private struct ByteReader {
-    let bytes: [UInt8]
+    let bytes: Data
     var offset = 0
 
     mutating func u8() -> UInt8? {
         guard offset < bytes.count else { return nil }
         defer { offset += 1 }
-        return bytes[offset]
+        return bytes[bytes.startIndex + offset]
     }
 
     mutating func u64() -> UInt64? {
@@ -405,8 +405,9 @@ private struct ByteReader {
 
     mutating func string() -> String? {
         guard let count = varint(), count <= UInt64(bytes.count - offset) else { return nil }
-        let start = offset
+        let start = bytes.startIndex + offset
+        let end = start + Int(count)
         offset += Int(count)
-        return String(decoding: bytes[start..<offset], as: UTF8.self)
+        return String(decoding: bytes[start..<end], as: UTF8.self)
     }
 }
