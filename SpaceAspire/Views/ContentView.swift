@@ -98,6 +98,19 @@ struct ContentView: View {
         return base.includingSelectedRoot(explorer.scanRoot)
     }
 
+    /// Deletions come from both the treemap context menu and the inspector.
+    /// Rescan in place so the rest of the tree stays usable; deleting the scan
+    /// root itself switches to the missing-folder state instead.
+    private func handleDeletedPath(_ path: String) {
+        detailPath = nil
+        if PathUtils.canonical(path) == PathUtils.canonical(explorer.scanRoot.path) {
+            explorer.showUnavailable(path: path)
+        } else {
+            explorer.scan(policy: policyForCurrentRoot(),
+                          useCache: false, keepNavigation: true)
+        }
+    }
+
     private var mainPane: some View {
         VStack(spacing: 0) {
             BreadcrumbBar(
@@ -172,6 +185,9 @@ struct ContentView: View {
                     } else {
                         quickLook.preview(node.url)
                     }
+                },
+                onDeleted: { path in
+                    handleDeletedPath(path)
                 }
             )
 
@@ -263,14 +279,7 @@ struct ContentView: View {
                                 }
                             },
                             onDeleted: { deletedPath in
-                                detailPath = nil
-                                if PathUtils.canonical(deletedPath)
-                                    == PathUtils.canonical(explorer.scanRoot.path) {
-                                    explorer.showUnavailable(path: deletedPath)
-                                } else {
-                                    explorer.scan(policy: policyForCurrentRoot(),
-                                                  useCache: false, keepNavigation: true)
-                                }
+                                handleDeletedPath(deletedPath)
                             }
                         )
                         .id(effectivePath ?? "empty")

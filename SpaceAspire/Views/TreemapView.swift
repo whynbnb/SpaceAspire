@@ -404,12 +404,16 @@ struct TreemapView: View {
     let onCopyPath: (DiskNode) -> Void
     let onScanHere: (DiskNode) -> Void
     let onPreview: (DiskNode) -> Void
+    let onDeleted: (String) -> Void
 
     @State private var hoveredID: String?
     @State private var hoverPoint: CGPoint = .zero
     @State private var contextNode: DiskNode?
     @State private var lastTapID: String?
     @State private var lastTapTime: TimeInterval = 0
+    @State private var trashTarget: DiskNode?
+    @State private var permanentDeleteTarget: DiskNode?
+    @State private var deleteError: String?
     @State private var layoutCache = TreemapLayoutCache()
     @State private var sizeCache = SizeTextCache()
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
@@ -469,6 +473,51 @@ struct TreemapView: View {
                 if let node = contextNode {
                     contextMenu(for: node)
                 }
+            }
+            .confirmationDialog(
+                L("移到废纸篓？", "Move to Trash?"),
+                isPresented: Binding(
+                    get: { trashTarget != nil },
+                    set: { if !$0 { trashTarget = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: trashTarget
+            ) { node in
+                Button(L("移到废纸篓", "Move to Trash"), role: .destructive) {
+                    moveToTrash(node)
+                }
+                Button(L("取消", "Cancel"), role: .cancel) {}
+            } message: { node in
+                Text(L("“\(displayName(for: node))”会被移到废纸篓。",
+                       "“\(displayName(for: node))” will be moved to the Trash."))
+            }
+            .confirmationDialog(
+                L("永久删除？", "Delete Permanently?"),
+                isPresented: Binding(
+                    get: { permanentDeleteTarget != nil },
+                    set: { if !$0 { permanentDeleteTarget = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: permanentDeleteTarget
+            ) { node in
+                Button(L("永久删除", "Delete Permanently"), role: .destructive) {
+                    deletePermanently(node)
+                }
+                Button(L("取消", "Cancel"), role: .cancel) {}
+            } message: { node in
+                Text(L("“\(displayName(for: node))”会被立即删除且无法恢复，不会移到废纸篓。",
+                       "“\(displayName(for: node))” will be deleted immediately and cannot be recovered. It will not go to the Trash."))
+            }
+            .alert(
+                L("无法删除", "Unable to Delete"),
+                isPresented: Binding(
+                    get: { deleteError != nil },
+                    set: { if !$0 { deleteError = nil } }
+                )
+            ) {
+                Button(L("好", "OK")) { deleteError = nil }
+            } message: {
+                Text(deleteError ?? "")
             }
             .overlay(alignment: .topLeading) {
                 if let hoveredTile {
@@ -789,6 +838,37 @@ struct TreemapView: View {
             } label: {
                 Label(L("以此目录重新扫描", "Rescan from This Folder"), systemImage: "scope")
             }
+        }
+
+        Divider()
+        Button(role: .destructive) {
+            trashTarget = node
+        } label: {
+            Label(L("移到废纸篓…", "Move to Trash…"), systemImage: "trash")
+        }
+
+        Button(role: .destructive) {
+            permanentDeleteTarget = node
+        } label: {
+            Label(L("永久删除…", "Delete Permanently…"), systemImage: "trash.slash")
+        }
+    }
+
+    private func moveToTrash(_ node: DiskNode) {
+        do {
+            try FileManager.default.trashItem(at: node.url, resultingItemURL: nil)
+            onDeleted(node.path)
+        } catch {
+            deleteError = error.localizedDescription
+        }
+    }
+
+    private func deletePermanently(_ node: DiskNode) {
+        do {
+            try FileManager.default.removeItem(at: node.url)
+            onDeleted(node.path)
+        } catch {
+            deleteError = error.localizedDescription
         }
     }
 

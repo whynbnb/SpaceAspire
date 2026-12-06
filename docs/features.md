@@ -8,8 +8,8 @@ SpaceAspire is a read-only disk space visualizer. It never deletes files.
 - Localized bundle names and standard folders (for example Downloads → 下载) follow Finder; hovering reveals the real filesystem name.
 - Files smaller than 64 KB are grouped into one **Small files** tile marked with a document icon; their bytes still count toward the folder total.
 - A single click selects a folder or file and shows its details in the inspector without changing the current level. Double-click a folder to open and re-tile it; double-click a file to open it with its default app.
-- The inspector can add marks and notes, open the folder, go back to the scan root, reveal it in Finder, rescan from it, pin it to the sidebar, move it to the Trash, or copy its path.
-- Right-click any tile to open, preview, reveal in Finder, copy the path, or rescan from that folder.
+- The inspector can add marks and notes, open the folder, go back to the scan root, reveal it in Finder, rescan from it, pin it to the sidebar, move it to the Trash, delete it permanently, or copy its path. Delete actions are red, and permanent deletion requires confirmation and cannot be recovered.
+- Right-click any tile to open, preview, reveal in Finder, copy the path, rescan from that folder, move it to the Trash, or delete it permanently. Permanent deletion also requires confirmation.
 - Hover for the full path, size, and child count.
 - Live progress shows scanned file count and bytes, and a scan can be cancelled at any time. `⌘R` rescans.
 - The breadcrumb row has a **Hide top 5** checkbox that hides the five largest items at the current level so smaller files are easier to inspect. It is intentionally not remembered and turns off on the next launch.

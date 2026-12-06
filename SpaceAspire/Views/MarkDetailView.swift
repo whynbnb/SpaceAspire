@@ -21,6 +21,7 @@ struct MarkDetailView: View {
     @State private var showCopied = false
     @State private var confirmRemove = false
     @State private var confirmDelete = false
+    @State private var confirmPermanentDelete = false
     @State private var deleteError: String?
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
@@ -124,6 +125,17 @@ struct MarkDetailView: View {
         } message: {
             Text(L("该项目会被移到废纸篓，随后重新扫描当前目录。",
                    "The item will be moved to the Trash and the current folder rescanned."))
+        }
+        .confirmationDialog(L("永久删除？", "Delete Permanently?"), isPresented: $confirmPermanentDelete, titleVisibility: .visible) {
+            Button(L("永久删除", "Delete Permanently"), role: .destructive) {
+                if let path {
+                    deletePermanently(path: path)
+                }
+            }
+            Button(L("取消", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("此操作不可撤销，不会移到废纸篓。删除后无法恢复。",
+                   "This cannot be undone. The item will not be moved to the Trash and cannot be recovered."))
         }
         .alert(L("无法删除", "Unable to Delete"),
                isPresented: Binding(
@@ -408,15 +420,17 @@ struct MarkDetailView: View {
                 }
             }
 
+            pinButton(path)
+
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
-                    pinButton(path)
                     deleteButton(path)
+                    permanentDeleteButton(path)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    pinButton(path)
                     deleteButton(path)
+                    permanentDeleteButton(path)
                 }
             }
 
@@ -487,6 +501,20 @@ struct MarkDetailView: View {
                 Label(L("移到废纸篓…", "Move to Trash…"), systemImage: "trash")
             }
             .buttonStyle(.bordered)
+            .tint(.red)
+        }
+    }
+
+    @ViewBuilder
+    private func permanentDeleteButton(_ path: String) -> some View {
+        if info.exists {
+            Button(role: .destructive) {
+                confirmPermanentDelete = true
+            } label: {
+                Label(L("永久删除…", "Delete Permanently…"), systemImage: "trash.slash")
+            }
+            .buttonStyle(.bordered)
+            .tint(.red)
         }
     }
 
@@ -516,6 +544,16 @@ struct MarkDetailView: View {
         do {
             try FileManager.default.trashItem(at: URL(fileURLWithPath: path),
                                               resultingItemURL: nil)
+            info = PathInfo(path: path)
+            onDeleted(path)
+        } catch {
+            deleteError = error.localizedDescription
+        }
+    }
+
+    private func deletePermanently(path: String) {
+        do {
+            try FileManager.default.removeItem(at: URL(fileURLWithPath: path))
             info = PathInfo(path: path)
             onDeleted(path)
         } catch {
