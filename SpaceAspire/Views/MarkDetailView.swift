@@ -23,6 +23,7 @@ struct MarkDetailView: View {
     @State private var confirmDelete = false
     @State private var confirmPermanentDelete = false
     @State private var deleteError: String?
+    @State private var isMarkEditorExpanded = false
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
     @AppStorage(AppSettings.confirmTrashKey) private var confirmTrash = true
 
@@ -30,6 +31,8 @@ struct MarkDetailView: View {
         let exists: Bool
         let isDirectory: Bool
         let fileSize: Int64?
+        let creationDate: Date?
+        let modificationDate: Date?
         let displayName: String
 
         init(path: String?) {
@@ -37,6 +40,8 @@ struct MarkDetailView: View {
                 self.exists = false
                 self.isDirectory = false
                 self.fileSize = nil
+                self.creationDate = nil
+                self.modificationDate = nil
                 self.displayName = ""
                 return
             }
@@ -47,9 +52,15 @@ struct MarkDetailView: View {
             self.isDirectory = exists && directory.boolValue
             self.displayName = FinderNames.displayName(for: path,
                                                       fallback: PathUtils.displayName(for: path))
-            if exists, !directory.boolValue,
-               let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.totalFileAllocatedSizeKey]),
-               let size = values.totalFileAllocatedSize {
+
+            let values = exists
+                ? try? URL(fileURLWithPath: path).resourceValues(forKeys: [
+                    .creationDateKey, .contentModificationDateKey, .totalFileAllocatedSizeKey
+                ])
+                : nil
+            self.creationDate = values?.creationDate
+            self.modificationDate = values?.contentModificationDate
+            if exists, !directory.boolValue, let size = values?.totalFileAllocatedSize {
                 self.fileSize = Int64(size)
             } else {
                 self.fileSize = nil
@@ -159,14 +170,51 @@ struct MarkDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header(path: path)
 
+                if info.exists {
+                    metadata
+                }
+
                 if info.exists || isMarked(path) {
-                    markEditor(path: path)
+                    markSection(path: path)
+
+                    Divider()
+
+                    actions(path: path)
                 } else {
                     missingInfo(path: path)
                 }
             }
             .padding(16)
         }
+    }
+
+    /// Creation and modification dates come from the filesystem so the
+    /// inspector matches Finder instead of only showing scan sizes.
+    private var metadata: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            metadataRow(L("创建时间", "Created"), value: info.creationDate?.shortDateTimeString)
+            metadataRow(L("更新时间", "Modified"), value: info.modificationDate?.shortDateTimeString)
+            if !info.isDirectory, let size = info.fileSize {
+                metadataRow(L("文件大小", "File size"), value: size.fileSizeString)
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.primary.opacity(0.04))
+        )
+    }
+
+    private func metadataRow(_ label: String, value: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label)
+                .foregroundStyle(.secondary)
+                .frame(width: 58, alignment: .leading)
+            Text(value ?? "—")
+                .textSelection(.enabled)
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 10))
     }
 
     private var placeholder: some View {
@@ -222,6 +270,66 @@ struct MarkDetailView: View {
         }
     }
 
+    /// Collapsed by default so labeling tools do not take over the inspector.
+    /// The summary keeps the current mark name and color visible.
+    private func markSection(path: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                withAnimation(AppSettings.animationsEnabled
+                              ? .easeInOut(duration: 0.16) : nil) {
+                    isMarkEditorExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "bookmark")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                    Text(L("标记与备注", "Mark & Note"))
+                        .font(.system(size: 12, weight: .semibold))
+                    Spacer(minLength: 8)
+                    if let mark = notes.mark(for: path) {
+                        Circle()
+                            .fill(mark.tag.color)
+                            .frame(width: 8, height: 8)
+                        Text(mark.displayName)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        if !mark.note.isEmpty {
+                            Image(systemName: "note.text")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text(L("未标记", "Not marked"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Image(systemName: isMarkEditorExpanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if isMarkEditorExpanded {
+                markEditor(path: path)
+                    .padding(.top, 2)
+                    .transition(.opacity)
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.primary.opacity(0.035))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(Color.primary.opacity(0.08), lineWidth: 0.5)
+        )
+    }
+
     @ViewBuilder
     private func markEditor(path: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -232,16 +340,6 @@ struct MarkDetailView: View {
                     .font(.caption)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if !info.isDirectory, info.exists, let size = info.fileSize {
-                HStack(spacing: 6) {
-                    Image(systemName: "doc.fill")
-                        .foregroundStyle(.secondary)
-                    Text(L("文件大小 \(size.fileSizeString)", "File size \(size.fileSizeString)"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
             }
 
             VStack(alignment: .leading, spacing: 5) {
@@ -354,11 +452,9 @@ struct MarkDetailView: View {
                 }
             }
 
-            Divider()
-
-            actions(path: path)
-
             if isMarked(path) {
+                Divider()
+
                 Button(role: .destructive) {
                     confirmRemove = true
                 } label: {
