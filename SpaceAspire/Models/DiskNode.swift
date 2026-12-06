@@ -76,10 +76,6 @@ struct DiskNode: Identifiable, Hashable, Sendable, Codable {
         return localized.isEmpty ? fallback : localized
     }
 
-    var visibleChildren: [DiskNode] {
-        children.filter { $0.size > 0 }
-    }
-
     var visibleChildCount: Int {
         children.reduce(0) { $1.size > 0 ? $0 + 1 : $0 }
     }

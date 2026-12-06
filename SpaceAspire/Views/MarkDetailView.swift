@@ -84,7 +84,7 @@ struct MarkDetailView: View {
                     noteText = ""
                     tag = .blue
                     isPinned = false
-                    name = PathUtils.displayName(for: path)
+                    name = info.displayName
                 }
             }
             Button(L("取消", "Cancel"), role: .cancel) {}

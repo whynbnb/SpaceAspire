@@ -196,10 +196,10 @@ enum DiskScanner {
         url: URL, name: String, from nodes: [DiskNode], hasPendingDirectories: Bool
     ) -> DiskNode? {
         let root = buildRoot(url: url, name: name, from: nodes)
-        let visible = root.visibleChildren
         // A lone small file should not fill the whole map while directories
         // have yet to report any bytes. A completed scan may genuinely have one tile.
-        if hasPendingDirectories, visible.count == 1, let only = visible.first,
+        if hasPendingDirectories, root.visibleChildCount == 1,
+           let only = root.children.first(where: { $0.size > 0 }),
            !only.isDirectory, only.size < 1024 * 1024 {
             return nil
         }
