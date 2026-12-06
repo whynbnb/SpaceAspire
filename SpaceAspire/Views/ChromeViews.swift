@@ -118,8 +118,8 @@ struct BreadcrumbBar: View {
                 .help(L("恢复显示全部项目", "Show all items"))
             }
             .fixedSize()
-            .help(L("隐藏当前层最大的 N 项；每次加/减 5 项，重置恢复全部。此设置不会被记住，下次启动自动归零。",
-                    "Hide the N largest items at the current level. Use −5/+5 to adjust, or Reset to show everything. This setting is not remembered and starts at zero on the next launch."))
+            .help(L("隐藏当前层最大的 N 项；每次加/减 5 项，重置恢复全部。每个目录会在本次启动内记住自己的数量，返回时恢复；重启后归零。",
+                    "Hide the N largest items at the current level. Use −5/+5 to adjust, or Reset to show everything. Each folder remembers its own count for this launch, returning restores it, and the next launch starts at zero."))
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)

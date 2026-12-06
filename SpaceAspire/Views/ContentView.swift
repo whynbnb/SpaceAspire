@@ -23,7 +23,7 @@ struct ContentView: View {
     @AppStorage(AppSettings.recursiveDisplayKey) private var recursiveTreemap = true
     @AppStorage(AppSettings.ignoredDisplayKey) private var showIgnoredFolders = true
     /// A per-launch inspection aid; intentionally not persisted.
-    @State private var hiddenTopCount = 0
+    @State private var hiddenTopCounts: [String: Int] = [:]
     @AppStorage(AppSettings.paletteKey) private var treemapPalette = TreemapPalette.family.rawValue
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
@@ -42,13 +42,23 @@ struct ContentView: View {
         detailPath ?? explorer.current?.path
     }
 
-    /// The scan root, selected group, and current folder all identify a
-    /// distinct sidebar item or navigation level. Changes reset the temporary
-    /// hide-top count.
-    private var navigationIdentity: String {
-        [explorer.scanRoot.path,
+    /// The hide-top count is remembered per visited folder for this launch.
+    /// Scan root and rule group are part of the key so different views of the
+    /// same path do not share a filter value.
+    private var hiddenTopContextKey: String {
+        [PathUtils.canonical(explorer.scanRoot.path),
          selectedRuleID?.uuidString ?? "",
-         explorer.current?.path ?? ""].joined(separator: "|")
+         explorer.unavailablePath ?? explorer.current?.path ?? ""]
+            .joined(separator: "|")
+    }
+
+    private var hiddenTopCountBinding: Binding<Int> {
+        Binding(
+            get: { hiddenTopCounts[hiddenTopContextKey] ?? 0 },
+            set: { newValue in
+                hiddenTopCounts[hiddenTopContextKey] = max(0, newValue)
+            }
+        )
     }
 
     /// The scanned node that matches the inspector's path, so the inspector can
@@ -129,7 +139,7 @@ struct ContentView: View {
                         "Scanning \(PathUtils.abbreviated(explorer.scanRoot.path))…")
                     : L("没有可显示的内容", "Nothing to display"),
                 ignoredDisplay: $showIgnoredFolders,
-                hiddenTopCount: $hiddenTopCount
+                hiddenTopCount: hiddenTopCountBinding
             ) { index in
                 let nodes = explorer.breadcrumb
                 guard index >= 0, index < nodes.count else { return }
@@ -160,7 +170,7 @@ struct ContentView: View {
                 isLoading: explorer.isScanning,
                 recursive: recursiveDisplayEnabled,
                 applyIgnored: showIgnoredFolders,
-                hiddenTopCount: hiddenTopCount,
+                hiddenTopCount: hiddenTopCounts[hiddenTopContextKey] ?? 0,
                 palette: effectivePalette,
                 ignores: ignoredFolders,
                 notes: notes,
@@ -410,9 +420,6 @@ struct ContentView: View {
         .onDisappear {
             explorer.cancelScan()
             quickLook.detach()
-        }
-        .onChange(of: navigationIdentity) { _, _ in
-            hiddenTopCount = 0
         }
         .onReceive(NotificationCenter.default.publisher(for: .spaceAspireRescanRequested)) { note in
             ruleGroups = ScanRuleStore.groups

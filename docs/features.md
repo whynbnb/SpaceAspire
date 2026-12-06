@@ -12,7 +12,7 @@ SpaceAspire is a read-only disk space visualizer. It never deletes files.
 - Right-click any tile to open, preview, reveal in Finder, copy the path, rescan from that folder, move it to the Trash, or delete it permanently. Trash confirmation can be disabled in Settings, while permanent deletion always requires confirmation.
 - Hover for the full path, size, and child count.
 - Live progress shows scanned file count and bytes, and a scan can be cancelled at any time. `⌘R` rescans.
-- The breadcrumb row has a **Hide top N** control with −5 and +5 buttons to adjust how many of the largest items at the current level are hidden, plus a Reset button. It is intentionally not remembered, returns to zero on the next launch, and resets when switching sidebar items or navigating between folders.
+- The breadcrumb row has a **Hide top N** control with −5 and +5 buttons to adjust how many of the largest items at the current level are hidden, plus a Reset button. Each folder remembers its own value for the current launch, so returning restores it; new folders and the next launch start at zero.
 - Settings → Display has a live tile update switch and an animations switch (on by default). Turning animations off makes tile updates and interface transitions immediate.
 - The breadcrumb row stays compact above the treemap; the inspector remains independent on the right.
 
