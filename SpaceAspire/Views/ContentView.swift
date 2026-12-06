@@ -141,9 +141,7 @@ struct ContentView: View {
             SidebarView(
                 explorer: explorer,
                 onScan: { url in
-                    clearRuleSelection()
-                    detailPath = nil
-                    explorer.scan(url: url, useCache: false)
+                    scanLocation(url)
                 },
                 onSelectPath: { path in
                     select(path: path)
@@ -164,8 +162,13 @@ struct ContentView: View {
         } detail: {
             GeometryReader { geo in
                 HStack(spacing: 0) {
-                    mainPane
-                        .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+                    if let missing = explorer.unavailablePath {
+                        MissingDirectoryView(path: missing)
+                            .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        mainPane
+                            .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+                    }
 
                     if inspectorVisible {
                         PaneDivider(width: $inspectorWidth, range: inspectorWidthRange(for: geo.size.width)) {
@@ -211,8 +214,12 @@ struct ContentView: View {
                 .help(L("返回上一层 (⌘[)", "Go back (⌘[)"))
 
                 Button {
-                    detailPath = nil
-                    explorer.scan(useCache: false, keepNavigation: true)
+                    if let missing = explorer.unavailablePath {
+                        select(path: missing)
+                    } else {
+                        detailPath = nil
+                        explorer.scan(useCache: false, keepNavigation: true)
+                    }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
@@ -290,6 +297,10 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .spaceAspireRescanRequested)) { note in
             ruleGroups = ScanRuleStore.groups
             selectedRuleID = ScanRuleStore.selectedGroupID
+            if let missing = explorer.unavailablePath {
+                select(path: missing)
+                return
+            }
             if note.userInfo?["includeSensitive"] as? Bool == true {
                 explorer.scan(policy: ScanPolicy.current.includingSensitive(),
                               useCache: false, keepNavigation: true)
@@ -380,14 +391,22 @@ struct ContentView: View {
 
     private func select(path: String) {
         detailPath = path
+
+        // Check the disk first. A missing folder may still exist in an older
+        // cached tree; navigating to that stale node would hide the problem.
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
+            clearRuleSelection()
+            explorer.showUnavailable(path: path)
+            return
+        }
+
         if explorer.navigateIfAvailable(path: path) { return }
 
         // The path can be missing from the current tree when a rule group is
         // flattening the view, or when the scan has not reached that branch
         // yet. Shortcuts in the sidebar must still respond, so fall back to
         // scanning the selected folder directly.
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else { return }
         let url = URL(fileURLWithPath: path, isDirectory: isDirectory.boolValue)
         if isDirectory.boolValue {
             clearRuleSelection()
@@ -395,6 +414,22 @@ struct ContentView: View {
         } else {
             NSWorkspace.shared.activateFileViewerSelecting([url])
         }
+    }
+
+    /// Sidebar scan roots should also be selectable when they are missing, so
+    /// the main pane can explain the situation instead of leaving the previous
+    /// location on screen.
+    private func scanLocation(_ url: URL) {
+        clearRuleSelection()
+        detailPath = nil
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            detailPath = url.path
+            explorer.showUnavailable(path: url.path)
+            return
+        }
+        explorer.scan(url: url, useCache: false)
     }
 
     private func clearRuleSelection() {

@@ -16,6 +16,9 @@ final class ExplorerModel: ObservableObject {
     @Published private(set) var isShowingCachedData = false
     @Published private(set) var cacheCreatedAt: Date?
     @Published private(set) var isCacheExpired = false
+    /// Set when the user switches to a sidebar location that is missing on
+    /// disk. The main pane shows this instead of the previous tree.
+    @Published private(set) var unavailablePath: String?
     @Published var errorMessage: String?
 
     private var scanTask: Task<Void, Never>?
@@ -67,6 +70,7 @@ final class ExplorerModel: ObservableObject {
         let effectivePolicy = policy ?? ScanPolicy.current
         presentationEvaluator = effectivePolicy.ruleEvaluator
         keepsNavigationDuringScan = keepNavigation
+        unavailablePath = nil
 
         isScanning = true
         isIncrementalScan = false
@@ -229,6 +233,32 @@ final class ExplorerModel: ObservableObject {
         selectedNode = nil
     }
 
+    /// Switches to a location that is not on disk. The previous tree is
+    /// cleared so the main pane cannot keep showing unrelated content.
+    func showUnavailable(path: String) {
+        scanTask?.cancel()
+        cacheLoadTask?.cancel()
+        journalTask?.cancel()
+        scanTask = nil
+        cacheLoadTask = nil
+        journalTask = nil
+        scanID = UUID()
+        isScanning = false
+        isIncrementalScan = false
+        keepsNavigationDuringScan = false
+        isShowingCachedData = false
+        cacheCreatedAt = nil
+        isCacheExpired = false
+        lastScanDuration = 0
+        progress.reset()
+        root = nil
+        stack = []
+        selectedNode = nil
+        presentationEvaluator = nil
+        errorMessage = nil
+        unavailablePath = PathUtils.canonical(path)
+    }
+
     func select(_ node: DiskNode?) {
         selectedNode = node
     }
@@ -267,6 +297,7 @@ final class ExplorerModel: ObservableObject {
         let key = PathUtils.canonical(path)
         var trail: [DiskNode] = []
         guard let hit = Self.find(path: key, in: root, trail: &trail) else { return false }
+        unavailablePath = nil
         stack = trail
         selectedNode = hit
         return true

@@ -85,6 +85,37 @@ struct BreadcrumbBar: View {
     }
 }
 
+/// Shown in the main pane when a sidebar location no longer exists. It
+/// replaces the treemap entirely so the previous location cannot linger.
+struct MissingDirectoryView: View {
+    let path: String
+    @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 32, weight: .light))
+                .foregroundStyle(.orange)
+            Text(L("目录不存在", "Folder Not Found"))
+                .font(.headline)
+            Text(PathUtils.abbreviated(path))
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .multilineTextAlignment(.center)
+            Text(L("该目录可能已被删除或尚未创建。",
+                   "This folder may have been deleted or not created yet."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .underPageBackgroundColor))
+    }
+}
+
 struct StatusBarView: View {
     @ObservedObject var explorer: ExplorerModel
     @ObservedObject var progress: ScanProgressStore

@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 struct SidebarView: View {
@@ -15,7 +14,6 @@ struct SidebarView: View {
     let onSelectRule: (ScanRuleGroup) -> Void
 
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
-    @State private var existingPaths: Set<String> = []
 
     /// A single sidebar row can be active at a time. The scan root stays
     /// selected while browsing inside it, and an app-data location takes over
@@ -48,6 +46,21 @@ struct SidebarView: View {
     }
 
     private var currentSelection: SidebarSelection? {
+        if let missing = explorer.unavailablePath {
+            let key = PathUtils.canonical(missing)
+            if let location = QuickLocation.scanRoots.first(where: {
+                PathUtils.canonical($0.url.path) == key
+            }) {
+                return .scanLocation(location.id)
+            }
+            if let location = QuickLocation.appData.first(where: {
+                PathUtils.canonical($0.url.path) == key
+            }) {
+                return .appDataLocation(location.id)
+            }
+            return nil
+        }
+
         if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
             return .rule(selectedRuleID)
         }
@@ -99,19 +112,11 @@ struct SidebarView: View {
 
             Section(L("应用数据", "App Data")) {
                 ForEach(QuickLocation.appData) { location in
-                    HStack(spacing: 6) {
-                        Label(location.title, systemImage: location.systemImage)
-                        Spacer(minLength: 4)
-                        if !existingPaths.contains(location.url.path) {
-                            Image(systemName: "questionmark.circle")
-                                .font(.system(size: 9))
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .tag(SidebarSelection.appDataLocation(location.id))
-                    .help(location.url.path)
+                    Label(location.title, systemImage: location.systemImage)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .tag(SidebarSelection.appDataLocation(location.id))
+                        .help(location.url.path)
                 }
             }
 
@@ -144,22 +149,6 @@ struct SidebarView: View {
         }
         .listStyle(.sidebar)
         .background(.regularMaterial)
-        .onAppear { refreshExistingPaths() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            refreshExistingPaths()
-        }
-    }
-
-    private func refreshExistingPaths() {
-        var paths = Set<String>()
-        for location in QuickLocation.appData {
-            var isDirectory: ObjCBool = false
-            if FileManager.default.fileExists(atPath: location.url.path, isDirectory: &isDirectory),
-               isDirectory.boolValue {
-                paths.insert(location.url.path)
-            }
-        }
-        existingPaths = paths
     }
 
 }
