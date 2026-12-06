@@ -89,9 +89,7 @@ final class ExplorerModel: ObservableObject {
             // Flatten live snapshots too. Matching branches that have already
             // finished appear as top-level tiles while the rest of the disk is
             // still scanning, instead of waiting for the final snapshot.
-            // Flattening walks the whole tree, so partial snapshots skip it and
-            // the completed scan applies the group layout once.
-            self.showTree(partial, animate: false, flattenRuleMatches: false)
+            self.showTree(partial, animate: false)
         }
 
         scanTask = Task(priority: .utility) { [weak self] in
@@ -103,8 +101,9 @@ final class ExplorerModel: ObservableObject {
                 }
                 self?.cacheLoadTask = task
                 cached = await task.value
-                self?.cacheLoadTask = nil
-                guard let self, self.scanID == id, !Task.isCancelled else { return }
+                guard let self else { return }
+                if self.scanID == id { self.cacheLoadTask = nil }
+                guard self.scanID == id, !Task.isCancelled else { return }
                 if let cached {
                     self.showTree(cached.node, animate: false)
                     self.isShowingCachedData = true
@@ -127,8 +126,9 @@ final class ExplorerModel: ObservableObject {
             }
             self?.journalTask = journalTask
             let journal = await journalTask.value
-            self?.journalTask = nil
-            guard let self, self.scanID == id, !Task.isCancelled else { return }
+            guard let self else { return }
+            if self.scanID == id { self.journalTask = nil }
+            guard self.scanID == id, !Task.isCancelled else { return }
             let (cursor, changes) = journal
             self.isIncrementalScan = changes != nil
             let result = await DiskScanner.scan(
