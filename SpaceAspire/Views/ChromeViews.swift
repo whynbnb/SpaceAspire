@@ -5,6 +5,7 @@ struct BreadcrumbBar: View {
     let nodes: [DiskNode]
     let emptyTitle: String
     @Binding var ignoredDisplay: Bool
+    @Binding var hideTopFive: Bool
     let onSelect: (Int) -> Void
 
     var body: some View {
@@ -63,6 +64,17 @@ struct BreadcrumbBar: View {
             .fixedSize()
             .help(L("开启后，标记为忽略的文件夹会缩小显示；关闭后恢复按实际大小显示。",
                     "When enabled, ignored folders are shown much smaller. Turn it off to display them at their real size."))
+
+            Toggle(isOn: $hideTopFive) {
+                Text(L("隐藏前 5", "Hide top 5"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            .toggleStyle(.checkbox)
+            .controlSize(.mini)
+            .fixedSize()
+            .help(L("隐藏当前层最大的 5 项，方便查看较小的文件和文件夹。此选项不会被记住，下次启动自动关闭。",
+                    "Hides the five largest items at the current level so smaller files are easier to see. This option is not remembered and resets on the next launch."))
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)

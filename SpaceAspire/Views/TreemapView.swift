@@ -40,15 +40,15 @@ enum TreemapLayout {
     /// without drilling into the folder.
     static func tiles(for node: DiskNode?, in rect: CGRect, limit: Int = 160,
                       recursive: Bool = false, ignoredPaths: Set<String> = [],
-                      applyIgnored: Bool = true) -> [TreemapTile] {
+                      applyIgnored: Bool = true, hideTopFive: Bool = false) -> [TreemapTile] {
         guard let node, node.isDirectory, rect.width > 1, rect.height > 1 else { return [] }
 
         var budget = recursive ? maximumNestedTiles : Int.max
         var result: [TreemapTile] = []
         appendTiles(of: node, in: rect, depth: 0, limit: limit,
                     recursive: recursive, ignoredPaths: ignoredPaths,
-                    applyIgnored: applyIgnored, familyHue: nil,
-                    budget: &budget, result: &result)
+                    applyIgnored: applyIgnored, hideTopFive: hideTopFive,
+                    familyHue: nil, budget: &budget, result: &result)
         return result
     }
 
@@ -60,6 +60,7 @@ enum TreemapLayout {
         recursive: Bool,
         ignoredPaths: Set<String>,
         applyIgnored: Bool,
+        hideTopFive: Bool,
         familyHue: Double?,
         budget: inout Int,
         result: inout [TreemapTile]
@@ -70,9 +71,21 @@ enum TreemapLayout {
         // filtering and re-sorting the whole array on every pass.
         var visible: [DiskNode] = []
         visible.reserveCapacity(min(childLimit, node.children.count))
+        var hiddenRemaining = hideTopFive && depth == 0 ? 5 : 0
+        var lastHidden: DiskNode?
         for child in node.children where child.size > 0 {
+            if hiddenRemaining > 0 {
+                hiddenRemaining -= 1
+                lastHidden = child
+                continue
+            }
             visible.append(child)
             if visible.count == childLimit { break }
+        }
+        // Hiding the largest five should not leave the view empty when the
+        // folder has five or fewer items; keep the smallest of the hidden set.
+        if visible.isEmpty, let lastHidden {
+            visible.append(lastHidden)
         }
         guard !visible.isEmpty else { return }
 
@@ -188,6 +201,7 @@ enum TreemapLayout {
                 recursive: recursive,
                 ignoredPaths: ignoredPaths,
                 applyIgnored: applyIgnored,
+                hideTopFive: hideTopFive,
                 familyHue: tileHue,
                 budget: &budget,
                 result: &result
@@ -295,6 +309,7 @@ private final class TreemapLayoutCache {
         let height: CGFloat
         let recursive: Bool
         let applyIgnored: Bool
+        let hideTopFive: Bool
         let ignoredPaths: Set<String>
     }
 
@@ -307,7 +322,8 @@ private final class TreemapLayoutCache {
         in rect: CGRect,
         recursive: Bool,
         ignoredPaths: Set<String>,
-        applyIgnored: Bool
+        applyIgnored: Bool,
+        hideTopFive: Bool
     ) -> [TreemapTile] {
         let key = Key(
             revision: revision,
@@ -316,6 +332,7 @@ private final class TreemapLayoutCache {
             height: rect.height,
             recursive: recursive,
             applyIgnored: applyIgnored,
+            hideTopFive: hideTopFive,
             ignoredPaths: ignoredPaths
         )
         if key == self.key { return tiles }
@@ -326,7 +343,8 @@ private final class TreemapLayoutCache {
             in: rect,
             recursive: recursive,
             ignoredPaths: ignoredPaths,
-            applyIgnored: applyIgnored
+            applyIgnored: applyIgnored,
+            hideTopFive: hideTopFive
         )
         return tiles
     }
@@ -339,6 +357,7 @@ struct TreemapView: View {
     let isLoading: Bool
     let recursive: Bool
     let applyIgnored: Bool
+    let hideTopFive: Bool
     let palette: TreemapPalette
     @ObservedObject var ignores: IgnoreStore
     @ObservedObject var notes: NoteStore
@@ -365,7 +384,8 @@ struct TreemapView: View {
                 in: rect,
                 recursive: recursive,
                 ignoredPaths: ignores.paths,
-                applyIgnored: applyIgnored
+                applyIgnored: applyIgnored,
+                hideTopFive: hideTopFive
             )
             let hoveredTile = tiles.last { $0.id == hoveredID }
 

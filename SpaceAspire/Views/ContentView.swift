@@ -21,6 +21,8 @@ struct ContentView: View {
     @AppStorage("useSystemPreview") private var useSystemPreview = false
     @AppStorage(AppSettings.recursiveDisplayKey) private var recursiveTreemap = true
     @AppStorage(AppSettings.ignoredDisplayKey) private var showIgnoredFolders = true
+    /// A per-launch inspection aid; intentionally not persisted.
+    @State private var hideTopFive = false
     @AppStorage(AppSettings.paletteKey) private var treemapPalette = TreemapPalette.family.rawValue
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
@@ -69,7 +71,8 @@ struct ContentView: View {
                     ? L("正在扫描 \(PathUtils.abbreviated(explorer.scanRoot.path))…",
                         "Scanning \(PathUtils.abbreviated(explorer.scanRoot.path))…")
                     : L("没有可显示的内容", "Nothing to display"),
-                ignoredDisplay: $showIgnoredFolders
+                ignoredDisplay: $showIgnoredFolders,
+                hideTopFive: $hideTopFive
             ) { index in
                 explorer.jump(to: index)
                 detailPath = explorer.current?.path
@@ -85,6 +88,7 @@ struct ContentView: View {
                 isLoading: explorer.isScanning,
                 recursive: recursiveDisplayEnabled,
                 applyIgnored: showIgnoredFolders,
+                hideTopFive: hideTopFive,
                 palette: effectivePalette,
                 ignores: ignoredFolders,
                 notes: notes,
