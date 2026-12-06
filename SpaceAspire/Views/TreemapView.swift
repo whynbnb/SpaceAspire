@@ -541,7 +541,7 @@ struct TreemapView: View {
                                 )
                             }
                         }
-                        .offset(tooltipOffset(in: geo.size))
+                        .offset(tooltipOffset(in: geo.size, point: hoverPoint))
                 }
             }
             .onPreferenceChange(TooltipSizePreferenceKey.self) { size in
@@ -553,10 +553,11 @@ struct TreemapView: View {
     }
 
     /// Places the hover card in the nearest of the four quadrants around the
-    /// pointer while keeping the pointer itself clear. Candidates are clamped
-    /// into the pane, then the closest one that does not contain the pointer is
-    /// chosen, so edge cases stay close instead of jumping across the pane.
-    private func tooltipOffset(in bounds: CGSize) -> CGSize {
+    /// pointer while keeping the pointer itself clear. Side placements win
+    /// ties, so a card near the bottom stays beside the cursor instead of
+    /// jumping entirely above it; among side placements it is vertically
+    /// centered on the cursor.
+    private func tooltipOffset(in bounds: CGSize, point: CGPoint) -> CGSize {
         let gap: CGFloat = 18
         let margin: CGFloat = 8
         let width = min(tooltipSize.width, max(0, bounds.width - margin * 2))
@@ -564,9 +565,13 @@ struct TreemapView: View {
         let maxX = max(margin, bounds.width - width - margin)
         let maxY = max(margin, bounds.height - height - margin)
 
-        let candidatesX = [hoverPoint.x + gap, hoverPoint.x - gap - width]
-        let candidatesY = [hoverPoint.y + gap, hoverPoint.y - gap - height]
-        var closestValid: (rect: CGRect, distance: CGFloat)?
+        let candidatesX = [point.x + gap, point.x - gap - width]
+        let candidatesY = [
+            point.y - height / 2,
+            point.y + gap,
+            point.y - gap - height
+        ]
+        var closestValid: (rect: CGRect, distance: CGFloat, isSide: Bool)?
         var closestAny: (rect: CGRect, distance: CGFloat)?
 
         for rawX in candidatesX {
@@ -574,21 +579,27 @@ struct TreemapView: View {
             for rawY in candidatesY {
                 let y = min(max(rawY, margin), maxY)
                 let rect = CGRect(x: x, y: y, width: width, height: height)
-                let dx = max(max(rect.minX - hoverPoint.x, 0), hoverPoint.x - rect.maxX)
-                let dy = max(max(rect.minY - hoverPoint.y, 0), hoverPoint.y - rect.maxY)
+                let dx = max(max(rect.minX - point.x, 0), point.x - rect.maxX)
+                let dy = max(max(rect.minY - point.y, 0), point.y - rect.maxY)
                 let distance = dx * dx + dy * dy
                 if closestAny == nil || distance < closestAny!.distance {
                     closestAny = (rect, distance)
                 }
                 // Leave a small clearance for the card's shadow as well.
-                if !rect.insetBy(dx: -2, dy: -2).contains(hoverPoint),
-                   closestValid == nil || distance < closestValid!.distance {
-                    closestValid = (rect, distance)
+                let clear = rect.insetBy(dx: -2, dy: -2)
+                guard !clear.contains(point) else { continue }
+                let isSide = point.x <= clear.minX || point.x >= clear.maxX
+                let isCloser = closestValid == nil
+                    || distance < closestValid!.distance - 0.001
+                let winsTie = abs(distance - (closestValid?.distance ?? .greatestFiniteMagnitude)) <= 0.001
+                    && isSide && closestValid?.isSide == false
+                if isCloser || winsTie {
+                    closestValid = (rect, distance, isSide)
                 }
             }
         }
 
-        let chosen = closestValid ?? closestAny
+        let chosen = closestValid ?? closestAny.map { (rect: $0.rect, distance: $0.distance, isSide: false) }
         return CGSize(width: chosen?.rect.minX ?? margin,
                       height: chosen?.rect.minY ?? margin)
     }
