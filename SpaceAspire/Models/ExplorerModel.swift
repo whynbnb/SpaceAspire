@@ -173,9 +173,13 @@ final class ExplorerModel: ObservableObject {
                     ScanCache.save(node: result.node, root: target, policy: effectivePolicy,
                                    checkpoint: checkpoint)
                 }
-            } else {
+            } else if FileManager.default.fileExists(atPath: target.path) {
                 self.errorMessage = L("无法读取 \(target.path)。请检查目录权限后重试。",
                                       "Unable to read \(target.path). Check folder permissions and try again.")
+            } else {
+                // The scanned folder itself disappeared. Show the missing
+                // state so its parent breadcrumb can still be used.
+                self.showUnavailable(path: target.path)
             }
             self.isIncrementalScan = false
         }

@@ -78,6 +78,13 @@ struct ContentView: View {
         return parent.isEmpty ? "/" : parent
     }
 
+    /// Rebuilds the default policy but keeps the current root accessible even
+    /// when it lives under a TCC-protected folder such as Downloads.
+    private func policyForCurrentRoot(includingSensitive: Bool = false) -> ScanPolicy {
+        let base = includingSensitive ? ScanPolicy.current.includingSensitive() : ScanPolicy.current
+        return base.includingSelectedRoot(explorer.scanRoot)
+    }
+
     private var mainPane: some View {
         VStack(spacing: 0) {
             BreadcrumbBar(
@@ -91,16 +98,21 @@ struct ContentView: View {
             ) { index in
                 let nodes = explorer.breadcrumb
                 guard index >= 0, index < nodes.count else { return }
-                var isDirectory: ObjCBool = false
-                guard FileManager.default.fileExists(atPath: nodes[index].path,
-                                                     isDirectory: &isDirectory) else {
-                    // The folder was deleted after it was scanned. Offer the
-                    // missing-path view so its parent can still be opened.
-                    select(path: nodes[index].path)
-                    return
+                // If the clicked folder was deleted, fall back to the nearest
+                // surviving ancestor in the same tree instead of discarding
+                // the scan and stranding the user.
+                var target = index
+                while target >= 0 {
+                    var isDirectory: ObjCBool = false
+                    if FileManager.default.fileExists(atPath: nodes[target].path,
+                                                      isDirectory: &isDirectory) {
+                        explorer.jump(to: target)
+                        detailPath = explorer.current?.path
+                        return
+                    }
+                    target -= 1
                 }
-                explorer.jump(to: index)
-                detailPath = explorer.current?.path
+                select(path: nodes[index].path)
             }
             .frame(maxWidth: .infinity)
 
@@ -134,7 +146,9 @@ struct ContentView: View {
                 onScanHere: { node in
                     clearRuleSelection()
                     detailPath = nil
-                    explorer.scan(url: node.url, useCache: false)
+                    explorer.scan(url: node.url,
+                                  policy: ScanPolicy.current.includingSelectedRoot(node.url),
+                                  useCache: false)
                 },
                 onPreview: { node in
                     if !effectiveUseSystemPreview, node.url.pathExtension.lowercased() == "app" {
@@ -211,7 +225,9 @@ struct ContentView: View {
                             onScanHere: { url in
                                 clearRuleSelection()
                                 detailPath = nil
-                                explorer.scan(url: url, useCache: false)
+                                explorer.scan(url: url,
+                                              policy: ScanPolicy.current.includingSelectedRoot(url),
+                                              useCache: false)
                             }
                         )
                         .id(effectivePath ?? "empty")
@@ -254,7 +270,8 @@ struct ContentView: View {
                         select(path: missing)
                     } else {
                         detailPath = nil
-                        explorer.scan(useCache: false, keepNavigation: true)
+                        explorer.scan(policy: policyForCurrentRoot(),
+                                      useCache: false, keepNavigation: true)
                     }
                 } label: {
                     Image(systemName: "arrow.clockwise")
@@ -326,7 +343,7 @@ struct ContentView: View {
             if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
                 explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: false)
             } else {
-                explorer.scan()
+                explorer.scan(policy: ScanPolicy.current.includingSelectedRoot(explorer.scanRoot))
             }
         }
         .onDisappear {
@@ -341,10 +358,11 @@ struct ContentView: View {
                 return
             }
             if note.userInfo?["includeSensitive"] as? Bool == true {
-                explorer.scan(policy: ScanPolicy.current.includingSensitive(),
+                explorer.scan(policy: policyForCurrentRoot(includingSensitive: true),
                               useCache: false, keepNavigation: true)
             } else {
-                explorer.scan(useCache: false, keepNavigation: true)
+                explorer.scan(policy: policyForCurrentRoot(),
+                              useCache: false, keepNavigation: true)
             }
         }
         .alert(
@@ -468,7 +486,7 @@ struct ContentView: View {
             explorer.showUnavailable(path: url.path)
             return
         }
-        explorer.scan(url: url, useCache: false)
+        explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url), useCache: false)
     }
 
     private func clearRuleSelection() {
@@ -504,7 +522,7 @@ struct ContentView: View {
         if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
             explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: false)
         } else {
-            explorer.scan(useCache: false)
+            explorer.scan(policy: policyForCurrentRoot(), useCache: false)
         }
     }
 
