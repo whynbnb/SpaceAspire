@@ -206,6 +206,12 @@ struct WindowFrameAccessor: NSViewRepresentable {
         Coordinator()
     }
 
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        MainActor.assumeIsolated {
+            coordinator.detach()
+        }
+    }
+
     func makeNSView(context: Context) -> NSView {
         let view = FrameObservingView(frame: .zero)
         view.onWindowChange = { [weak coordinator = context.coordinator] window in
@@ -222,6 +228,16 @@ struct WindowFrameAccessor: NSViewRepresentable {
         private var observers: [NSObjectProtocol] = []
         private var saveTask: Task<Void, Never>?
         private let frameKey = "SpaceAspireWindowFrame"
+
+        func detach() {
+            saveTask?.cancel()
+            saveTask = nil
+            for observer in observers {
+                NotificationCenter.default.removeObserver(observer)
+            }
+            observers.removeAll()
+            window = nil
+        }
 
         func attach(_ window: NSWindow) {
             guard self.window == nil else { return }
