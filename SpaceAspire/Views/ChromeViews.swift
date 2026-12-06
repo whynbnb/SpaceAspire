@@ -204,6 +204,7 @@ struct WidthSaver: View {
                 }
                 .onDisappear {
                     saveTask?.cancel()
+                    save(proxy.size.width)
                 }
         }
     }
@@ -303,7 +304,10 @@ struct WindowFrameAccessor: NSViewRepresentable {
                 object: window,
                 queue: .main
             ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.saveNow() }
+                MainActor.assumeIsolated {
+                    self?.saveNow()
+                    self?.detach()
+                }
             })
             observers.append(center.addObserver(
                 forName: NSApplication.willTerminateNotification,
