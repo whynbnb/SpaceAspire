@@ -89,7 +89,9 @@ final class ExplorerModel: ObservableObject {
             // Flatten live snapshots too. Matching branches that have already
             // finished appear as top-level tiles while the rest of the disk is
             // still scanning, instead of waiting for the final snapshot.
-            self.showTree(partial, animate: false)
+            // Flattening walks the whole tree, so partial snapshots skip it and
+            // the completed scan applies the group layout once.
+            self.showTree(partial, animate: false, flattenRuleMatches: false)
         }
 
         scanTask = Task(priority: .utility) { [weak self] in
