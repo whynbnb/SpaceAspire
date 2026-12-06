@@ -350,6 +350,7 @@ struct TreemapView: View {
     let onPreview: (DiskNode) -> Void
 
     @State private var hoveredID: String?
+    @State private var contextNode: DiskNode?
     @State private var layoutCache = TreemapLayoutCache()
     @State private var sizeCache = SizeTextCache()
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
@@ -386,6 +387,7 @@ struct TreemapView: View {
                             let hit = tiles.last { $0.rect.contains(location) }
                             if hit?.id != hoveredID {
                                 hoveredID = hit?.id
+                                contextNode = hit?.node
                             }
                         case .ended:
                             if hoveredID != nil {
@@ -408,7 +410,7 @@ struct TreemapView: View {
                     )
             }
             .contextMenu {
-                if let node = hoveredTile?.node {
+                if let node = contextNode {
                     contextMenu(for: node)
                 }
             }
