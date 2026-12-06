@@ -120,7 +120,7 @@ enum ScanCache {
 
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try Data(writer.bytes).write(to: fileURL(path: path, policy: job.policy), options: .atomic)
+            try writer.bytes.write(to: fileURL(path: path, policy: job.policy), options: .atomic)
         } catch {
             // A cache is best-effort; a failed write never affects scanning.
         }
@@ -342,7 +342,7 @@ private final class CacheWriter: @unchecked Sendable {
 }
 
 private struct ByteWriter {
-    var bytes: [UInt8] = []
+    var bytes = Data()
 
     mutating func u8(_ value: UInt8) {
         bytes.append(value)
@@ -366,7 +366,7 @@ private struct ByteWriter {
     }
 
     mutating func string(_ value: String) {
-        let utf8 = Array(value.utf8)
+        let utf8 = value.utf8
         varint(UInt64(utf8.count))
         bytes.append(contentsOf: utf8)
     }
