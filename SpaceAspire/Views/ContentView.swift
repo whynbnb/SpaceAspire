@@ -23,7 +23,7 @@ struct ContentView: View {
     @AppStorage(AppSettings.recursiveDisplayKey) private var recursiveTreemap = true
     @AppStorage(AppSettings.ignoredDisplayKey) private var showIgnoredFolders = true
     /// A per-launch inspection aid; intentionally not persisted.
-    @State private var hideTopFive = false
+    @State private var hiddenTopCount = 0
     @AppStorage(AppSettings.paletteKey) private var treemapPalette = TreemapPalette.family.rawValue
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
@@ -120,7 +120,7 @@ struct ContentView: View {
                         "Scanning \(PathUtils.abbreviated(explorer.scanRoot.path))…")
                     : L("没有可显示的内容", "Nothing to display"),
                 ignoredDisplay: $showIgnoredFolders,
-                hideTopFive: $hideTopFive
+                hiddenTopCount: $hiddenTopCount
             ) { index in
                 let nodes = explorer.breadcrumb
                 guard index >= 0, index < nodes.count else { return }
@@ -151,7 +151,7 @@ struct ContentView: View {
                 isLoading: explorer.isScanning,
                 recursive: recursiveDisplayEnabled,
                 applyIgnored: showIgnoredFolders,
-                hideTopFive: hideTopFive,
+                hiddenTopCount: hiddenTopCount,
                 palette: effectivePalette,
                 ignores: ignoredFolders,
                 notes: notes,

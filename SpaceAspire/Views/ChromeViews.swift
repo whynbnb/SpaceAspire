@@ -5,7 +5,7 @@ struct BreadcrumbBar: View {
     let nodes: [DiskNode]
     let emptyTitle: String
     @Binding var ignoredDisplay: Bool
-    @Binding var hideTopFive: Bool
+    @Binding var hiddenTopCount: Int
     let onSelect: (Int) -> Void
 
     var body: some View {
@@ -65,16 +65,61 @@ struct BreadcrumbBar: View {
             .help(L("开启后，标记为忽略的文件夹会缩小显示；关闭后恢复按实际大小显示。",
                     "When enabled, ignored folders are shown much smaller. Turn it off to display them at their real size."))
 
-            Toggle(isOn: $hideTopFive) {
-                Text(L("隐藏前 5", "Hide top 5"))
+            Divider()
+                .frame(height: 14)
+                .opacity(0.7)
+
+            HStack(spacing: 4) {
+                Text(L("隐藏前", "Hide top"))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
+
+                Text("\(hiddenTopCount)")
+                    .font(.system(size: 11, weight: .semibold))
+                    .monospacedDigit()
+                    .frame(minWidth: 16, alignment: .trailing)
+                    .foregroundStyle(hiddenTopCount == 0 ? Color.secondary : Color.primary)
+
+                Button {
+                    hiddenTopCount = max(0, hiddenTopCount - 5)
+                } label: {
+                    Text("−5")
+                        .font(.system(size: 10, weight: .medium))
+                        .monospacedDigit()
+                        .frame(minWidth: 22)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(hiddenTopCount == 0)
+                .help(L("减少隐藏 5 项", "Show 5 more"))
+
+                Button {
+                    hiddenTopCount += 5
+                } label: {
+                    Text("+5")
+                        .font(.system(size: 10, weight: .medium))
+                        .monospacedDigit()
+                        .frame(minWidth: 22)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help(L("继续隐藏 5 项", "Hide 5 more"))
+
+                Button {
+                    hiddenTopCount = 0
+                } label: {
+                    Text(L("重置", "Reset"))
+                        .font(.system(size: 10, weight: .medium))
+                        .frame(minWidth: 30)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(hiddenTopCount == 0)
+                .help(L("恢复显示全部项目", "Show all items"))
             }
-            .toggleStyle(.checkbox)
-            .controlSize(.mini)
             .fixedSize()
-            .help(L("隐藏当前层最大的 5 项，方便查看较小的文件和文件夹。此选项不会被记住，下次启动自动关闭。",
-                    "Hides the five largest items at the current level so smaller files are easier to see. This option is not remembered and resets on the next launch."))
+            .help(L("隐藏当前层最大的 N 项；每次加/减 5 项，重置恢复全部。此设置不会被记住，下次启动自动归零。",
+                    "Hide the N largest items at the current level. Use −5/+5 to adjust, or Reset to show everything. This setting is not remembered and starts at zero on the next launch."))
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
