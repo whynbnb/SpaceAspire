@@ -92,6 +92,11 @@ struct MarkDetailView: View {
             Text(L("备注会一起删除，磁盘上的文件不受影响。",
                    "The note will also be deleted. Files on disk are not affected."))
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if let path {
+                info = PathInfo(path: path)
+            }
+        }
     }
 
     private func details(for path: String) -> some View {
