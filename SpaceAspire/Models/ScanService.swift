@@ -49,8 +49,8 @@ enum DiskScanner {
         let rootPath = PathUtils.canonical(rootURL.path)
         let rootName = displayName(for: rootURL)
         let shared = SharedState(trackHardLinks: trackHardLinks, progress: progress)
-        let rootFilter = policy.children(of: rootURL.path)
-        let rootExcluded = policy.contains(rootURL)
+        let rootFilter = policy.children(of: rootPath)
+        let rootExcluded = policy.contains(URL(fileURLWithPath: rootPath, isDirectory: true))
 
         guard let entries = try? FileManager.default.contentsOfDirectory(
             at: rootURL,
@@ -355,7 +355,7 @@ enum DiskScanner {
             if $1.isDirectory { $0[$1.name] = $1 }
         } ?? [:]
 
-        let filter = policy.children(of: url.path)
+        let filter = policy.children(of: absolutePath)
         var children: [DiskNode] = []
         var childBytes: Int64 = 0
         var totalSize: Int64 = 0
