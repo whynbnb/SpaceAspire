@@ -1,16 +1,16 @@
-# SpaceVac
+# SpaceAspire
 
 [English](../README.md) | [中文 README](../README.zh-CN.md) | **详细说明**
 
-![SpaceVac 预览](preview.png)
+![SpaceAspire 预览](preview.png)
 
-SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面积图（treemap）展示磁盘占用，并可为任意目录（尤其是软件数据目录）添加颜色标记、备注和置顶。
+SpaceAspire 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面积图（treemap）展示磁盘占用，并可为任意目录（尤其是软件数据目录）添加颜色标记、备注和置顶。
 
-- Bundle ID：`me.whynbnb.SpaceVac`
+- Bundle ID：`me.whynbnb.SpaceAspire`
 - 最低系统：macOS 15.0
 - 仅支持 Apple Silicon（arm64）Mac
 - 技术栈：Swift 6 / SwiftUI / AppKit，无第三方依赖
-- 开源地址：https://github.com/whynbnb/SpaceVac
+- 开源地址：https://github.com/whynbnb/SpaceAspire
 - 许可证：MIT
 
 ## 功能
@@ -88,29 +88,29 @@ SpaceVac 是一个原生 macOS 磁盘空间可视化工具：用树形平铺面�
 ## 构建运行
 
 ```bash
-cd SpaceVac
+cd SpaceAspire
 xcodegen generate          # 修改 project.yml 或新增源文件后执行
-open SpaceVac.xcodeproj    # 在 Xcode 中运行
+open SpaceAspire.xcodeproj    # 在 Xcode 中运行
 ```
 
 命令行构建：
 
 ```bash
-xcodebuild -project SpaceVac.xcodeproj \
-  -scheme SpaceVac \
+xcodebuild -project SpaceAspire.xcodeproj \
+  -scheme SpaceAspire \
   -destination 'platform=macOS,arch=arm64' \
   -configuration Release \
   -derivedDataPath build \
   build
 ```
 
-工程使用 Swift 6 语言模式并开启完整并发检查，仅编译 arm64。已经过 `xcodebuild` 验证；构建后产物位于 `build/Build/Products/Release/SpaceVac.app`，可自行复制到任意位置运行。`dist/` 为本地分发目录，不纳入 Git 跟踪。
+工程使用 Swift 6 语言模式并开启完整并发检查，仅编译 arm64。已经过 `xcodebuild` 验证；构建后产物位于 `build/Build/Products/Release/SpaceAspire.app`，可自行复制到任意位置运行。`dist/` 为本地分发目录，不纳入 Git 跟踪。
 
 ## 数据位置
 
 | 内容 | 位置 |
 | --- | --- |
-| 目录标记 / 备注 | `~/Library/Application Support/SpaceVac/marks.json` |
+| 目录标记 / 备注 | `~/Library/Application Support/SpaceAspire/marks.json` |
 | 扫描排除设置 | `UserDefaults`，key `skipProtectedPaths` / `skipSensitivePaths` / `customExcludedPaths` |
 | 界面语言 | `UserDefaults`，key `appLanguage`（`system` / `chinese` / `english`） |
 | 主题 | `UserDefaults`，key `appTheme`（`system` / `light` / `dark`） |
@@ -123,8 +123,8 @@ xcodebuild -project SpaceVac.xcodeproj \
 | 预览方式 | `UserDefaults`，key `useSystemPreview`（默认关闭，使用应用内预览） |
 | 扫描缓存开关 | `UserDefaults`，key `cacheEnabled`（默认开启） |
 | 缓存有效期 | `UserDefaults`，key `cacheLifetime`（秒，默认 86400；0 表示永不过期） |
-| 扫描缓存快照 | `~/Library/Caches/me.whynbnb.SpaceVac/treemap/*.svc` |
-| 窗口位置与大小 | `UserDefaults`，key `SpaceVacWindowFrame` |
+| 扫描缓存快照 | `~/Library/Caches/me.whynbnb.SpaceAspire/treemap/*.svc` |
+| 窗口位置与大小 | `UserDefaults`，key `SpaceAspireWindowFrame` |
 | 左侧栏宽度 | `UserDefaults`，key `sidebarWidth` |
 | 右侧栏宽度 / 显示状态 | `UserDefaults`，key `inspectorWidth` / `inspectorVisible` |
 
@@ -143,11 +143,11 @@ xcodebuild -project SpaceVac.xcodeproj \
 ## 目录结构
 
 ```
-SpaceVac/
+SpaceAspire/
 ├── project.yml                         # XcodeGen 工程定义
-├── SpaceVac.xcodeproj                  # 生成的 Xcode 工程
-├── SpaceVac/
-│   ├── SpaceVacApp.swift
+├── SpaceAspire.xcodeproj                  # 生成的 Xcode 工程
+├── SpaceAspire/
+│   ├── SpaceAspireApp.swift
 │   ├── Models/
 │   │   ├── DiskNode.swift              # 面积图节点（含缓存解码初始化）
 │   │   ├── ScanService.swift           # 递归磁盘扫描
@@ -166,11 +166,11 @@ SpaceVac/
 │   ├── Support/
 │   └── Resources/Assets.xcassets       # App 图标
 ├── tools/import_icon.swift             # 从源图生成 App 图标集
-└── build/Build/Products/Release/SpaceVac.app  # 本地构建产物（忽略）
+└── build/Build/Products/Release/SpaceAspire.app  # 本地构建产物（忽略）
 ```
 
 ## 开源与许可证
 
-- 源码地址：https://github.com/whynbnb/SpaceVac
+- 源码地址：https://github.com/whynbnb/SpaceAspire
 - 许可证：MIT，完整文本见仓库根目录的 [LICENSE](../LICENSE)。
-- 关于窗口（应用菜单 → 关于 SpaceVac）会显示版本、开源地址和 MIT 许可证信息。
+- 关于窗口（应用菜单 → 关于 SpaceAspire）会显示版本、开源地址和 MIT 许可证信息。

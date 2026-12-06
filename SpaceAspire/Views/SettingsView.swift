@@ -296,11 +296,11 @@ struct SettingsView: View {
 
             HStack(spacing: 8) {
                 Button(L("应用并重新扫描", "Apply and Rescan")) {
-                    NotificationCenter.default.post(name: .spaceVacRescanRequested, object: nil)
+                    NotificationCenter.default.post(name: .spaceAspireRescanRequested, object: nil)
                 }
                 Button(L("临时扫描（包含敏感路径）", "Temporary Scan (Include Sensitive Paths)")) {
                     NotificationCenter.default.post(
-                        name: .spaceVacRescanRequested,
+                        name: .spaceAspireRescanRequested,
                         object: nil,
                         userInfo: ["includeSensitive": true]
                     )
@@ -352,7 +352,7 @@ struct SettingsView: View {
         let freed = ScanCache.clear()
         refreshCacheSize()
         lastClearedBytes = freed
-        NotificationCenter.default.post(name: .spaceVacRescanRequested, object: nil)
+        NotificationCenter.default.post(name: .spaceAspireRescanRequested, object: nil)
     }
 
     private func refreshCacheSize() {
@@ -393,7 +393,7 @@ struct SettingsView: View {
     }
 }
 
-/// Replaces the default "SpaceVac Settings" title with the selected category,
+/// Replaces the default "SpaceAspire Settings" title with the selected category,
 /// matching the compact preferences layout used by native utility apps.
 private struct SettingsWindowTitle: NSViewRepresentable {
     let title: String

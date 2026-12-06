@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct SpaceVacApp: App {
+struct SpaceAspireApp: App {
     init() {
         UserDefaults.standard.register(defaults: [
             AppSettings.languageKey: AppLanguage.system.rawValue,
@@ -24,7 +24,7 @@ struct SpaceVacApp: App {
             AboutCommands()
         }
 
-        Window("SpaceVac", id: AboutWindow.id) {
+        Window("SpaceAspire", id: AboutWindow.id) {
             AboutView()
                 .appTheme()
         }

@@ -7,7 +7,7 @@ enum ScanPolicyKeys {
 }
 
 extension Notification.Name {
-    static let spaceVacRescanRequested = Notification.Name("SpaceVacRescanRequested")
+    static let spaceAspireRescanRequested = Notification.Name("SpaceAspireRescanRequested")
 }
 
 struct ScanPolicy: Sendable {

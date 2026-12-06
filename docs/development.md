@@ -10,23 +10,23 @@
 ## Build
 
 ```bash
-cd SpaceVac
+cd SpaceAspire
 xcodegen generate
-open SpaceVac.xcodeproj
+open SpaceAspire.xcodeproj
 ```
 
 Command-line build:
 
 ```bash
-xcodebuild -project SpaceVac.xcodeproj \
-  -scheme SpaceVac \
+xcodebuild -project SpaceAspire.xcodeproj \
+  -scheme SpaceAspire \
   -destination 'platform=macOS,arch=arm64' \
   -configuration Release \
   -derivedDataPath build \
   build
 ```
 
-The app is produced at `build/Build/Products/Release/SpaceVac.app`. The project uses Swift 6 language mode with complete concurrency checking and builds only for arm64.
+The app is produced at `build/Build/Products/Release/SpaceAspire.app`. The project uses Swift 6 language mode with complete concurrency checking and builds only for arm64.
 
 To regenerate the app icon set after replacing `icon-source.png`:
 
@@ -37,10 +37,10 @@ swift tools/import_icon.swift icon-source.png
 ## Project Layout
 
 ```
-SpaceVac/
+SpaceAspire/
 ├── project.yml                  # XcodeGen project definition
-├── SpaceVac/
-│   ├── SpaceVacApp.swift
+├── SpaceAspire/
+│   ├── SpaceAspireApp.swift
 │   ├── Models/                  # scanning, cache, rules, marks, navigation
 │   ├── Views/                   # SwiftUI interface
 │   ├── Support/                 # settings, themes, palettes, path helpers
@@ -54,7 +54,7 @@ SpaceVac/
 
 | Content | Location |
 | --- | --- |
-| Marks and notes | `~/Library/Application Support/SpaceVac/marks.json` |
+| Marks and notes | `~/Library/Application Support/SpaceAspire/marks.json` |
 | Scan exclusions | `UserDefaults`: `skipProtectedPaths`, `skipSensitivePaths`, `customExcludedPaths` |
 | Interface language | `UserDefaults`: `appLanguage` (`system` / `chinese` / `english`) |
 | Theme | `UserDefaults`: `appTheme` (`system` / `light` / `dark`) |
@@ -66,8 +66,8 @@ SpaceVac/
 | Ignored folders | `UserDefaults`: `ignoredFolderPaths` |
 | Preview mode | `UserDefaults`: `useSystemPreview` |
 | Cache settings | `UserDefaults`: `cacheEnabled`, `cacheLifetime` |
-| Scan snapshots | `~/Library/Caches/me.whynbnb.SpaceVac/treemap/*.svc` |
-| Window frame and pane widths | `UserDefaults`: `SpaceVacWindowFrame`, `sidebarWidth`, `inspectorWidth` |
+| Scan snapshots | `~/Library/Caches/me.whynbnb.SpaceAspire/treemap/*.svc` |
+| Window frame and pane widths | `UserDefaults`: `SpaceAspireWindowFrame`, `sidebarWidth`, `inspectorWidth` |
 
 `marks.json` is plain JSON and can be backed up or moved directly.
 
@@ -84,5 +84,5 @@ SpaceVac/
 ## Release
 
 - Version is defined by `MARKETING_VERSION` in `project.yml`
-- Bundle ID: `me.whynbnb.SpaceVac`
+- Bundle ID: `me.whynbnb.SpaceAspire`
 - License: MIT

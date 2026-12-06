@@ -1,6 +1,6 @@
-# SpaceVac
+# SpaceAspire
 
-<p align="center"><img src="docs/icon.png" width="112" alt="SpaceVac 图标"></p>
+<p align="center"><img src="docs/icon.png" width="112" alt="SpaceAspire 图标"></p>
 
 [English](README.md) | **中文**
 
@@ -10,9 +10,9 @@
 
 原生 macOS 磁盘空间可视化工具。用树形平铺面积图展示磁盘占用，扫描时实时更新，帮你快速定位大目录、应用数据和遗留缓存。
 
-> **名称说明：** SpaceVac 意为“空间吸尘器”（Space + Vacuum cleaner）。当前版本只提供空间查看功能，暂不包含清理功能；如需释放空间，可手动打开 Finder 清理文件。
+> **名称说明：** SpaceAspire = **Space** + **aspire**。aspire 意为“渴望、立志”，但词源来自拉丁语 *aspirare*（吸入），保留了“吸气”的意象。当前版本只查看空间，不清理文件。
 
-![SpaceVac 预览](docs/preview.png)
+![SpaceAspire 预览](docs/preview.png)
 
 ## 功能
 
@@ -35,21 +35,21 @@
 
 ```bash
 xcodegen generate
-open SpaceVac.xcodeproj
+open SpaceAspire.xcodeproj
 ```
 
 命令行构建：
 
 ```bash
-xcodebuild -project SpaceVac.xcodeproj \
-  -scheme SpaceVac \
+xcodebuild -project SpaceAspire.xcodeproj \
+  -scheme SpaceAspire \
   -destination 'platform=macOS,arch=arm64' \
   -configuration Release \
   -derivedDataPath build \
   build
 ```
 
-产物位于 `build/Build/Products/Release/SpaceVac.app`。
+产物位于 `build/Build/Products/Release/SpaceAspire.app`。
 
 ## 文档
 
@@ -61,4 +61,4 @@ xcodebuild -project SpaceVac.xcodeproj \
 
 MIT，详见 [LICENSE](LICENSE)。
 
-开源地址：https://github.com/whynbnb/SpaceVac
+开源地址：https://github.com/whynbnb/SpaceAspire

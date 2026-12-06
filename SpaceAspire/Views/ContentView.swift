@@ -277,7 +277,7 @@ struct ContentView: View {
                 }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .spaceVacRescanRequested)) { note in
+        .onReceive(NotificationCenter.default.publisher(for: .spaceAspireRescanRequested)) { note in
             ruleGroups = ScanRuleStore.groups
             selectedRuleID = ScanRuleStore.selectedGroupID
             if note.userInfo?["includeSensitive"] as? Bool == true {

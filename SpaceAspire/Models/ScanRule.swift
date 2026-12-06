@@ -396,7 +396,7 @@ struct ScanRuleEvaluator: Sendable {
                 guard !prefix.isEmpty else { return false }
                 let pathPrefix = path == "/" ? "/" : path + "/"
                 if prefix == path || prefix.hasPrefix(pathPrefix) { return true }
-                let probe = path == "/" ? "/__spacevac_probe__" : path + "/__spacevac_probe__"
+                let probe = path == "/" ? "/__spaceaspire_probe__" : path + "/__spaceaspire_probe__"
                 return Self.matches(path: probe, expression: compiledPatterns[condition.id])
             case .namePattern, .bundleIdentifierPattern:
                 return true

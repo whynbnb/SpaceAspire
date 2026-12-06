@@ -1,6 +1,6 @@
-# SpaceVac
+# SpaceAspire
 
-<p align="center"><img src="docs/icon.png" width="112" alt="SpaceVac icon"></p>
+<p align="center"><img src="docs/icon.png" width="112" alt="SpaceAspire icon"></p>
 
 **English** | [中文](README.zh-CN.md)
 
@@ -8,11 +8,11 @@
 
 > Built with Vibe Coding (DeepSeek V4.1 Flash 1017 / OpenCode)
 
-A native macOS disk space visualizer. SpaceVac turns your disk into a treemap, streams results while scanning, and helps you find large folders, app data, and forgotten caches.
+A native macOS disk space visualizer. SpaceAspire turns your disk into a treemap, streams results while scanning, and helps you find large folders, app data, and forgotten caches.
 
-> **About the name:** SpaceVac comes from **Space** + **Vacuum cleaner**. The current version only visualizes disk usage and does not clean files. To free up space, open Finder and remove items manually.
+> **About the name:** SpaceAspire = **Space** + **aspire**. *Aspire* means to long for or aim high, but it comes from Latin *aspirare* ("to breathe in"), keeping the vacuum imagery. This version only visualizes disk usage and does not clean files.
 
-![SpaceVac preview](docs/preview.png)
+![SpaceAspire preview](docs/preview.png)
 
 ## Features
 
@@ -35,21 +35,21 @@ A native macOS disk space visualizer. SpaceVac turns your disk into a treemap, s
 
 ```bash
 xcodegen generate
-open SpaceVac.xcodeproj
+open SpaceAspire.xcodeproj
 ```
 
 Command-line build:
 
 ```bash
-xcodebuild -project SpaceVac.xcodeproj \
-  -scheme SpaceVac \
+xcodebuild -project SpaceAspire.xcodeproj \
+  -scheme SpaceAspire \
   -destination 'platform=macOS,arch=arm64' \
   -configuration Release \
   -derivedDataPath build \
   build
 ```
 
-The app is written to `build/Build/Products/Release/SpaceVac.app`.
+The app is written to `build/Build/Products/Release/SpaceAspire.app`.
 
 ## Documentation
 
@@ -62,4 +62,4 @@ The app is written to `build/Build/Products/Release/SpaceVac.app`.
 
 MIT. See [LICENSE](LICENSE).
 
-Source: https://github.com/whynbnb/SpaceVac
+Source: https://github.com/whynbnb/SpaceAspire

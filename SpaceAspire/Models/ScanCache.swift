@@ -223,7 +223,7 @@ enum ScanCache {
     private static var directory: URL {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory() + "/Library/Caches")
-        return base.appendingPathComponent("me.whynbnb.SpaceVac/treemap", isDirectory: true)
+        return base.appendingPathComponent("me.whynbnb.SpaceAspire/treemap", isDirectory: true)
     }
 
     private static func fileURL(path: String, policy: ScanPolicy) -> URL {

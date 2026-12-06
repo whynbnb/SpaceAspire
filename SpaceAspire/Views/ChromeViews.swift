@@ -220,7 +220,7 @@ struct WindowFrameAccessor: NSViewRepresentable {
         private weak var window: NSWindow?
         private var observers: [NSObjectProtocol] = []
         private var saveTask: Task<Void, Never>?
-        private let frameKey = "SpaceVacWindowFrame"
+        private let frameKey = "SpaceAspireWindowFrame"
 
         func attach(_ window: NSWindow) {
             guard self.window == nil else { return }

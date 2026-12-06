@@ -1,6 +1,6 @@
 # Features
 
-SpaceVac is a read-only disk space visualizer. It never deletes files.
+SpaceAspire is a read-only disk space visualizer. It never deletes files.
 
 ## Treemap
 
@@ -63,7 +63,7 @@ Every option can either inherit the app-wide value from **Settings → Display**
 
 - A completed scan writes a snapshot; cancelled or failed scans do not.
 - On launch, the previous snapshot appears first, then refreshes in the background.
-- On APFS volumes, FSEvents history lets SpaceVac rescan only changed directories and reuse unchanged branches.
+- On APFS volumes, FSEvents history lets SpaceAspire rescan only changed directories and reuse unchanged branches.
 - When no changes are detected, the cache is reused directly. Missing history or an expired cache falls back to a full scan.
 - Manual rescan (`⌘R`) and switching folders always perform a full scan.
 - Cache snapshots are stored per scan root and exclusion policy. Rules and display-only settings do not share the wrong cache.

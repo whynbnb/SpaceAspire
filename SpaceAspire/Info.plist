@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>SpaceVac</string>
+	<string>SpaceAspire</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>me.whynbnb.SpaceVac</string>
+	<string>me.whynbnb.SpaceAspire</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>SpaceVac</string>
+	<string>SpaceAspire</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -25,17 +25,17 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>SpaceVac 使用 Finder 定位文件。</string>
+	<string>SpaceAspire 使用 Finder 定位文件。</string>
 	<key>NSAppleMusicUsageDescription</key>
-	<string>SpaceVac 仅读取文件元数据用于磁盘占用统计，不会访问或修改音乐资料库内容。</string>
+	<string>SpaceAspire 仅读取文件元数据用于磁盘占用统计，不会访问或修改音乐资料库内容。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>SpaceVac 仅读取文件元数据用于磁盘占用统计，不会访问或修改照片图库内容。</string>
+	<string>SpaceAspire 仅读取文件元数据用于磁盘占用统计，不会访问或修改照片图库内容。</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>SpaceVac 需要读取桌面文件来计算磁盘占用。</string>
+	<string>SpaceAspire 需要读取桌面文件来计算磁盘占用。</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>SpaceVac 需要读取文稿文件来计算磁盘占用。</string>
+	<string>SpaceAspire 需要读取文稿文件来计算磁盘占用。</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>SpaceVac 需要读取下载文件来计算磁盘占用。</string>
+	<string>SpaceAspire 需要读取下载文件来计算磁盘占用。</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
@@ -43,6 +43,6 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>SpaceVac 需要读取外置磁盘来计算占用。</string>
+	<string>SpaceAspire 需要读取外置磁盘来计算占用。</string>
 </dict>
 </plist>

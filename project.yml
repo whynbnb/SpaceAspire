@@ -1,4 +1,4 @@
-name: SpaceVac
+name: SpaceAspire
 options:
   bundleIdPrefix: me.whynbnb
   deploymentTarget:
@@ -14,20 +14,20 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
 
 targets:
-  SpaceVac:
+  SpaceAspire:
     type: application
     platform: macOS
     deploymentTarget: "15.0"
     sources:
-      - path: SpaceVac
+      - path: SpaceAspire
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: me.whynbnb.SpaceVac
-        PRODUCT_NAME: SpaceVac
+        PRODUCT_BUNDLE_IDENTIFIER: me.whynbnb.SpaceAspire
+        PRODUCT_NAME: SpaceAspire
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: NO
-        INFOPLIST_FILE: SpaceVac/Info.plist
+        INFOPLIST_FILE: SpaceAspire/Info.plist
         ENABLE_APP_SANDBOX: NO
         ENABLE_HARDENED_RUNTIME: NO
         CODE_SIGN_STYLE: Manual
@@ -38,11 +38,11 @@ targets:
         COMBINE_HIDPI_IMAGES: YES
         SWIFT_EMIT_LOC_STRINGS: YES
     info:
-      path: SpaceVac/Info.plist
+      path: SpaceAspire/Info.plist
       properties:
-        CFBundleDisplayName: SpaceVac
-        CFBundleName: SpaceVac
-        CFBundleIdentifier: me.whynbnb.SpaceVac
+        CFBundleDisplayName: SpaceAspire
+        CFBundleName: SpaceAspire
+        CFBundleIdentifier: me.whynbnb.SpaceAspire
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
@@ -50,12 +50,12 @@ targets:
         NSHumanReadableCopyright: "Copyright © 2026 0x574859 · MIT License"
         NSPrincipalClass: NSApplication
         NSHighResolutionCapable: true
-        NSDesktopFolderUsageDescription: SpaceVac 需要读取桌面文件来计算磁盘占用。
-        NSDocumentsFolderUsageDescription: SpaceVac 需要读取文稿文件来计算磁盘占用。
-        NSDownloadsFolderUsageDescription: SpaceVac 需要读取下载文件来计算磁盘占用。
-        NSRemovableVolumesUsageDescription: SpaceVac 需要读取外置磁盘来计算占用。
-        NSAppleEventsUsageDescription: SpaceVac 使用 Finder 定位文件。
-        NSAppleMusicUsageDescription: SpaceVac 仅读取文件元数据用于磁盘占用统计，不会访问或修改音乐资料库内容。
-        NSPhotoLibraryUsageDescription: SpaceVac 仅读取文件元数据用于磁盘占用统计，不会访问或修改照片图库内容。
+        NSDesktopFolderUsageDescription: SpaceAspire 需要读取桌面文件来计算磁盘占用。
+        NSDocumentsFolderUsageDescription: SpaceAspire 需要读取文稿文件来计算磁盘占用。
+        NSDownloadsFolderUsageDescription: SpaceAspire 需要读取下载文件来计算磁盘占用。
+        NSRemovableVolumesUsageDescription: SpaceAspire 需要读取外置磁盘来计算占用。
+        NSAppleEventsUsageDescription: SpaceAspire 使用 Finder 定位文件。
+        NSAppleMusicUsageDescription: SpaceAspire 仅读取文件元数据用于磁盘占用统计，不会访问或修改音乐资料库内容。
+        NSPhotoLibraryUsageDescription: SpaceAspire 仅读取文件元数据用于磁盘占用统计，不会访问或修改照片图库内容。
     scheme:
       gatherCoverageData: false

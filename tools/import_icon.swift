@@ -14,7 +14,7 @@ guard arguments.count >= 2 else {
 let sourceURL = URL(fileURLWithPath: arguments[1])
 let outputURL = URL(fileURLWithPath: arguments.count > 2
                      ? arguments[2]
-                     : "SpaceVac/Resources/Assets.xcassets/AppIcon.appiconset")
+                     : "SpaceAspire/Resources/Assets.xcassets/AppIcon.appiconset")
 
 guard let source = NSImage(contentsOf: sourceURL),
       let sourceImage = source.cgImage(forProposedRect: nil, context: nil, hints: nil) else {

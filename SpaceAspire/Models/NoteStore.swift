@@ -14,7 +14,7 @@ final class NoteStore: ObservableObject {
         ).first ?? URL(fileURLWithPath: NSHomeDirectory())
             .appendingPathComponent("Library/Application Support", isDirectory: true)
 
-        let directory = support.appendingPathComponent("SpaceVac", isDirectory: true)
+        let directory = support.appendingPathComponent("SpaceAspire", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         self.storeURL = directory.appendingPathComponent("marks.json")
         load()

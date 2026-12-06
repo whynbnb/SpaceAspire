@@ -133,7 +133,7 @@ struct ScanJournal: Sendable {
             history.receive(entries, count: count, flags: flags)
         }, &context, device, [path] as CFArray, checkpoint.eventID, 0.05, UInt32(options)) else { return nil }
 
-        let queue = DispatchQueue(label: "SpaceVac.ScanJournal")
+        let queue = DispatchQueue(label: "SpaceAspire.ScanJournal")
         FSEventStreamSetDispatchQueue(stream, queue)
         defer {
             FSEventStreamInvalidate(stream)
