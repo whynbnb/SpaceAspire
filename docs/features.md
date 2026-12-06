@@ -26,7 +26,7 @@ SpaceAspire is a read-only disk space visualizer. It never deletes files.
 
 - Right-click a folder and choose **Ignore Folder**.
 - Ignored folders keep their real size label but share a small fixed slice of the treemap area, sort toward the end, and stop drawing nested content.
-- The **Show ignored** switch at the far right of the breadcrumb row is on by default. Turn it off to restore real-size layout while keeping the ignore state.
+- The **Ignored** checkbox at the far right of the breadcrumb row is on by default. Turn it off to restore real-size layout while keeping the ignore state.
 - Ignored paths persist across launches.
 
 ## Custom Scan Groups

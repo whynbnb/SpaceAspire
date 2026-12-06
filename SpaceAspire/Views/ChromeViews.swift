@@ -54,11 +54,11 @@ struct BreadcrumbBar: View {
                 .opacity(0.7)
 
             Toggle(isOn: $ignoredDisplay) {
-                Text(L("按忽略显示", "Show ignored"))
+                Text(L("忽略", "Ignored"))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
-            .toggleStyle(.switch)
+            .toggleStyle(.checkbox)
             .controlSize(.mini)
             .fixedSize()
             .help(L("开启后，标记为忽略的文件夹会缩小显示；关闭后恢复按实际大小显示。",
