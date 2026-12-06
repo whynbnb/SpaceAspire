@@ -42,6 +42,15 @@ struct ContentView: View {
         detailPath ?? explorer.current?.path
     }
 
+    /// The scan root, selected group, and current folder all identify a
+    /// distinct sidebar item or navigation level. Changes reset the temporary
+    /// hide-top count.
+    private var navigationIdentity: String {
+        [explorer.scanRoot.path,
+         selectedRuleID?.uuidString ?? "",
+         explorer.current?.path ?? ""].joined(separator: "|")
+    }
+
     /// The scanned node that matches the inspector's path, so the inspector can
     /// show the scan's size and item counts without touching the disk.
     private var effectiveNode: DiskNode? {
@@ -401,6 +410,9 @@ struct ContentView: View {
         .onDisappear {
             explorer.cancelScan()
             quickLook.detach()
+        }
+        .onChange(of: navigationIdentity) { _, _ in
+            hiddenTopCount = 0
         }
         .onReceive(NotificationCenter.default.publisher(for: .spaceAspireRescanRequested)) { note in
             ruleGroups = ScanRuleStore.groups
