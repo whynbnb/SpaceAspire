@@ -18,6 +18,7 @@
 		2588AC9F0696643C3FECA196 /* MarkListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF9FFA274F013A71286A975D /* MarkListView.swift */; };
 		32331F9669FDB99FC2DDD0B2 /* QuickLookPreviewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B36605F7F9D59FA25623C5D7 /* QuickLookPreviewer.swift */; };
 		3D9506179805CE1D070483F7 /* DiskNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C5A6B372B2DB663CC170EC8 /* DiskNode.swift */; };
+		4089F058499EE91AAAEE3FC8 /* FinderNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F1910617A600F9962CC286 /* FinderNames.swift */; };
 		56548C0018320E50AA6F523F /* SpaceAspireApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EA49FE5B6450CA4BC90F910 /* SpaceAspireApp.swift */; };
 		716BCC1340995F0B4DA8F8EC /* ScanPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB48AC0E76F6F339C0FE231D /* ScanPolicy.swift */; };
 		7324B2169F4DF461DD12B21D /* ScanProgressStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0C7E1ACB241C23352962CE /* ScanProgressStore.swift */; };
@@ -51,6 +52,7 @@
 		3C0B844D6C591C91DDECD711 /* PathUtils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PathUtils.swift; sourceTree = "<group>"; };
 		3CAE01853059CDCBE0E40556 /* TreemapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreemapView.swift; sourceTree = "<group>"; };
 		445435D6C6F3C10980283474 /* ScanCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanCache.swift; sourceTree = "<group>"; };
+		51F1910617A600F9962CC286 /* FinderNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderNames.swift; sourceTree = "<group>"; };
 		54EE00E4899B3E7A4B98FC92 /* ScanRuleEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanRuleEditor.swift; sourceTree = "<group>"; };
 		78A6CD336D7BB9419EA81B74 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		796EBBEDB8522430650678B1 /* FolderMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderMark.swift; sourceTree = "<group>"; };
@@ -81,6 +83,7 @@
 			isa = PBXGroup;
 			children = (
 				8097DCB2A1DF8E3F8A97CC15 /* AppSettings.swift */,
+				51F1910617A600F9962CC286 /* FinderNames.swift */,
 				3C0B844D6C591C91DDECD711 /* PathUtils.swift */,
 				B36605F7F9D59FA25623C5D7 /* QuickLookPreviewer.swift */,
 				969B27AA42EE427AEB13941A /* Theme.swift */,
@@ -242,6 +245,7 @@
 				C4E5690A6FB625656F993C15 /* ContentView.swift in Sources */,
 				3D9506179805CE1D070483F7 /* DiskNode.swift in Sources */,
 				F77D059FA8E6B49B9EA99793 /* ExplorerModel.swift in Sources */,
+				4089F058499EE91AAAEE3FC8 /* FinderNames.swift in Sources */,
 				F3AE2AB17ED4DDDA1BAC43BA /* FolderMark.swift in Sources */,
 				07993D5E1A25FE9DCA86907E /* IgnoreStore.swift in Sources */,
 				86A955590A13B520DE2B0CDC /* MarkDetailView.swift in Sources */,

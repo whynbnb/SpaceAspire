@@ -118,10 +118,7 @@ struct SidebarView: View {
 
     private func pinnedTitle(for path: String) -> String {
         let canonical = PathUtils.canonical(path)
-        if canonical == PathUtils.canonical(QuickLocation.homeDirectory.path) {
-            return L("主目录", "Home")
-        }
-        return PathUtils.displayName(for: canonical)
+        return FinderNames.localizedName(for: canonical) ?? PathUtils.displayName(for: canonical)
     }
 
     var body: some View {

@@ -28,7 +28,7 @@ struct BreadcrumbBar: View {
                             Button {
                                 onSelect(index)
                             } label: {
-                                Text(node.displayName)
+                                Text(FinderNames.displayName(for: node.path, fallback: node.displayName))
                                     .font(.system(size: 12, weight: index == nodes.count - 1 ? .semibold : .regular))
                                     .foregroundStyle(index == nodes.count - 1 ? Color.primary : Color.secondary)
                                     .lineLimit(1)
@@ -162,12 +162,8 @@ private struct MissingPathBar: View {
 
         for name in names.reversed() {
             current += "/" + name
-            let title: String
-            if current == canonical {
-                title = PathUtils.displayName(for: current)
-            } else {
-                title = name
-            }
+            let title = FinderNames.localizedName(for: current)
+                ?? PathUtils.displayName(for: current)
             result.append(Component(title: title, path: current))
         }
         return result

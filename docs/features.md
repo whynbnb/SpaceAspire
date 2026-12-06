@@ -5,7 +5,7 @@ SpaceAspire is a read-only disk space visualizer. It never deletes files.
 ## Treemap
 
 - Squarified treemap where tile area follows file or folder size.
-- Localized bundle names are shown the same way Finder displays them; hovering reveals the real filesystem name.
+- Localized bundle names and standard folders (for example Downloads → 下载) follow Finder; hovering reveals the real filesystem name.
 - Files smaller than 64 KB are grouped into one **Small files** tile marked with a document icon; their bytes still count toward the folder total.
 - Click a folder tile to drill in and re-tile it; click a file to inspect it.
 - Right-click any tile to open, preview, reveal in Finder, copy the path, or rescan from that folder.

@@ -554,7 +554,7 @@ struct TreemapView: View {
                 let fontSize: CGFloat = rect.height > 54 ? 12 : 10
                 let hasSubtitle = rect.height > 44
                 VStack(spacing: 2) {
-                    Text(truncated(tile.node.displayName, width: rect.width - 12, fontSize: fontSize))
+                    Text(truncated(displayName(for: tile.node), width: rect.width - 12, fontSize: fontSize))
                         .font(.system(size: fontSize, weight: .semibold))
                         .foregroundColor(.white)
                         .lineLimit(1)
@@ -640,7 +640,7 @@ struct TreemapView: View {
         let showsBadge = width > 70
         let reserved: CGFloat = (showsSize ? 56 : 0) + (showsBadge ? 13 : 0)
         return HStack(spacing: 4) {
-            Text(truncated(tile.node.displayName,
+            Text(truncated(displayName(for: tile.node),
                            width: max(CGFloat(24), width - reserved - 12),
                            fontSize: fontSize))
                 .font(.system(size: fontSize, weight: .semibold))
@@ -692,6 +692,13 @@ struct TreemapView: View {
         let maxCharacters = max(3, Int(width / (fontSize * 0.62)))
         guard text.count > maxCharacters else { return text }
         return String(text.prefix(maxCharacters - 1)) + "…"
+    }
+
+    /// Standard folders use Finder's localized names while bundles keep the
+    /// display name stored by the scanner.
+    private func displayName(for node: DiskNode) -> String {
+        guard FinderNames.needsPathLookup(node.name) else { return node.displayName }
+        return FinderNames.displayName(for: node.path, fallback: node.displayName)
     }
 
     /// Stable color derived from the node path so tiles keep their color
@@ -780,8 +787,8 @@ struct TreemapView: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
             }
-            Text(L("\(parent.displayName) 内小于 64 KB 的文件合计",
-                   "All files smaller than 64 KB in \(parent.displayName)"))
+            Text(L("\(displayName(for: parent)) 内小于 64 KB 的文件合计",
+                   "All files smaller than 64 KB in \(displayName(for: parent))"))
                 .font(.system(size: 11))
                 .foregroundStyle(Color.secondary.opacity(0.95))
                 .lineLimit(2)
@@ -812,7 +819,7 @@ struct TreemapView: View {
                 Image(systemName: node.isDirectory ? "folder.fill" : "doc.fill")
                     .font(.system(size: 13))
                     .foregroundStyle(.primary)
-                Text(node.displayName)
+                Text(displayName(for: node))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -823,7 +830,7 @@ struct TreemapView: View {
                 .lineLimit(2)
                 .truncationMode(.middle)
                 .fixedSize(horizontal: false, vertical: true)
-            if node.name != node.displayName {
+            if node.name != displayName(for: node) {
                 Text(L("实际名称：\(node.name)", "Actual name: \(node.name)"))
                     .font(.system(size: 10))
                     .foregroundStyle(Color.secondary.opacity(0.85))

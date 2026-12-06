@@ -35,7 +35,8 @@ struct MarkDetailView: View {
             let exists = FileManager.default.fileExists(atPath: path, isDirectory: &directory)
             self.exists = exists
             self.isDirectory = exists && directory.boolValue
-            self.displayName = PathUtils.displayName(for: path)
+            self.displayName = FinderNames.displayName(for: path,
+                                                      fallback: PathUtils.displayName(for: path))
             if exists, !directory.boolValue,
                let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.totalFileAllocatedSizeKey]),
                let size = values.totalFileAllocatedSize {
@@ -53,7 +54,9 @@ struct MarkDetailView: View {
 
         let canonical = path.map { PathUtils.canonical($0) }
         let existing = canonical.flatMap { notes.mark(for: $0) }
-        _name = State(initialValue: existing?.displayName ?? canonical.map { PathUtils.displayName(for: $0) } ?? "")
+        _name = State(initialValue: existing?.displayName ?? canonical.map {
+            FinderNames.displayName(for: $0, fallback: PathUtils.displayName(for: $0))
+        } ?? "")
         _noteText = State(initialValue: existing?.note ?? "")
         _tag = State(initialValue: existing?.tag ?? .blue)
         _isPinned = State(initialValue: existing?.isPinned ?? false)
