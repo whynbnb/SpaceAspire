@@ -73,23 +73,34 @@ struct ScanPolicy: Sendable {
             parentPath == "/" ? "/" + name : parentPath + "/" + name
         }
 
-        func excludes(_ name: String, isDirectory: Bool) -> Bool {
-            let path = path(for: name)
-            if ScanPolicy.isDescendantOfAny(path, in: ScanPolicy.alwaysExcluded) { return true }
-            if ScanPolicy.isDescendantOfAny(path, in: customExcludedPaths) { return true }
-            if ruleEvaluator.excludes(path: path, isDirectory: isDirectory) { return true }
-            if ruleEvaluator.usesIncludeSelection, ruleEvaluator.includes(path: path, isDirectory: isDirectory) {
-                return false
+        /// Single pass over the exclusions and the selected rule group. The
+        /// previous code evaluated the same rule path up to four times per
+        /// directory entry and always built the full path, even when no rule
+        /// group was selected.
+        func keeps(_ name: String, isDirectory: Bool) -> Bool {
+            guard ruleEvaluator.hasSelectedGroup else {
+                return !excluded.contains(name) && mediaAllowed(name)
             }
-            let decision = ruleEvaluator.decision(path: path)
-            if decision == .include { return false }
-            return excluded.contains(name) || (!allowsMediaEntries && ScanPolicy.isMediaService(name))
-                || mediaPrefixes.contains { name.hasPrefix($0) }
+
+            let path = path(for: name)
+            if ScanPolicy.isDescendantOfAny(path, in: ScanPolicy.alwaysExcluded) { return false }
+            if ScanPolicy.isDescendantOfAny(path, in: customExcludedPaths) { return false }
+
+            guard let evaluation = ruleEvaluator.evaluate(path: path, isDirectory: isDirectory) else {
+                return !excluded.contains(name) && mediaAllowed(name)
+            }
+            if evaluation.effect == .include {
+                return evaluation.matches
+                    || (isDirectory && evaluation.mayMatchDescendant)
+            }
+            if evaluation.matches { return false }
+            return !excluded.contains(name) && mediaAllowed(name)
         }
 
-        func includes(_ name: String, isDirectory: Bool) -> Bool {
-            let path = path(for: name)
-            return ruleEvaluator.includes(path: path, isDirectory: isDirectory)
+        private func mediaAllowed(_ name: String) -> Bool {
+            if mediaPrefixes.contains(where: { name.hasPrefix($0) }) { return false }
+            if !allowsMediaEntries, ScanPolicy.isMediaService(name) { return false }
+            return true
         }
     }
 

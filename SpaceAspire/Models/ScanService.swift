@@ -68,8 +68,7 @@ enum DiskScanner {
                 shared.retryDirectory("")
                 continue
             }
-            if rootFilter.excludes(name, isDirectory: values.isDirectory == true) { continue }
-            if !rootFilter.includes(name, isDirectory: values.isDirectory == true) { continue }
+            if !rootFilter.keeps(name, isDirectory: values.isDirectory == true) { continue }
             if values.isSymbolicLink == true { continue }
             let isDirectory = values.isDirectory == true
             if !isDirectory, shared.shouldRecheck(values) { rootHasHardLinks = true }
@@ -366,8 +365,7 @@ enum DiskScanner {
                 shared.retryDirectory(path)
                 continue
             }
-            if filter.excludes(childName, isDirectory: values.isDirectory == true) { continue }
-            if !filter.includes(childName, isDirectory: values.isDirectory == true) { continue }
+            if !filter.keeps(childName, isDirectory: values.isDirectory == true) { continue }
             if values.isSymbolicLink == true { continue }
 
             if values.isDirectory == true {

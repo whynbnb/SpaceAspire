@@ -303,6 +303,30 @@ struct ScanRuleEvaluator: Sendable {
         return group.effect == .include
     }
 
+    var hasSelectedGroup: Bool {
+        guard let selectedGroupID else { return false }
+        return groupsByID[selectedGroupID] != nil
+    }
+
+    struct PathEvaluation {
+        let effect: ScanRuleEffect
+        let matches: Bool
+        let mayMatchDescendant: Bool
+    }
+
+    /// Evaluates the selected group once per path so callers can derive both
+    /// the exclusion and inclusion decision without repeating the ancestor
+    /// walk and regular-expression matching.
+    func evaluate(path: String, isDirectory: Bool) -> PathEvaluation? {
+        guard let group = selectedGroup else { return nil }
+        let matches = matchesOrAncestor(group, path: path, visiting: [])
+        let mayMatch = group.effect == .include && isDirectory && !matches
+            ? mayMatchIncludedDescendant(group, of: path, visiting: [])
+            : false
+        return PathEvaluation(effect: group.effect, matches: matches,
+                              mayMatchDescendant: mayMatch)
+    }
+
     var flattenMatches: Bool {
         guard let selectedGroup else { return false }
         return selectedGroup.effect == .include && selectedGroup.flattenMatches
