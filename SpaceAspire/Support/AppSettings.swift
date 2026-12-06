@@ -58,6 +58,9 @@ enum AppSettings {
     static let ignoredDisplayKey = "showIgnoredFolders"
     static let paletteKey = "treemapPalette"
     static let animationsKey = "animationsEnabled"
+    static let appDataSectionKey = "showAppDataSection"
+    static let customGroupsSectionKey = "showCustomGroupsSection"
+    static let hiddenAppDataKey = "hiddenAppDataLocationIDs"
 
     /// Animations are on by default and can be disabled for users who prefer
     /// instant updates or are sensitive to motion.

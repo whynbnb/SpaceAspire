@@ -6,7 +6,7 @@ struct ContentView: View {
     @StateObject private var explorer = ExplorerModel()
     @StateObject private var notes = NoteStore()
     @StateObject private var ignoredFolders = IgnoreStore()
-    @StateObject private var pinnedDirectories = PinnedDirectoryStore()
+    @StateObject private var pinnedDirectories = PinnedDirectoryStore.shared
     @State private var detailPath: String?
     @State private var quickLook = QuickLookPreviewer()
     @State private var appPreviewURL: URL?

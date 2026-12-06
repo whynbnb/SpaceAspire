@@ -17,6 +17,18 @@ struct SidebarView: View {
     let onSelectRule: (ScanRuleGroup) -> Void
 
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
+    @AppStorage(AppSettings.appDataSectionKey) private var showAppDataSection = true
+    @AppStorage(AppSettings.customGroupsSectionKey) private var showCustomGroupsSection = true
+    @AppStorage(AppSettings.hiddenAppDataKey) private var hiddenAppDataIDs = ""
+
+    /// App Data entries that the user chose to hide in Settings.
+    private var visibleAppData: [QuickLocation] {
+        let hidden = Set(hiddenAppDataIDs
+            .split(separator: ",")
+            .map(String.init))
+        guard !hidden.isEmpty else { return QuickLocation.appData }
+        return QuickLocation.appData.filter { !hidden.contains($0.id) }
+    }
 
     /// A single sidebar row can be active at a time. The scan root stays
     /// selected while browsing inside it, and an app-data location takes over
@@ -51,7 +63,7 @@ struct SidebarView: View {
             guard let location = QuickLocation.scanRoots.first(where: { $0.id == id }) else { return }
             onScan(location.url)
         case .appDataLocation(let id):
-            guard let location = QuickLocation.appData.first(where: { $0.id == id }) else { return }
+            guard let location = visibleAppData.first(where: { $0.id == id }) else { return }
             onSelectPath(location.url.path)
         case .pinnedDirectory(let path):
             onSelectPath(path)
@@ -72,7 +84,7 @@ struct SidebarView: View {
             }) {
                 return .scanLocation(location.id)
             }
-            if let location = QuickLocation.appData.first(where: {
+            if let location = visibleAppData.first(where: {
                 PathUtils.canonical($0.url.path) == key
             }) {
                 return .appDataLocation(location.id)
@@ -94,7 +106,7 @@ struct SidebarView: View {
             best = (scanPath.count, .scanLocation(location.id))
         }
 
-        for location in QuickLocation.appData {
+        for location in visibleAppData {
             let root = PathUtils.canonical(location.url.path)
             guard isAtOrInside(currentPath, root) else { continue }
             if root.count > (best?.depth ?? -1) {
@@ -170,41 +182,45 @@ struct SidebarView: View {
                 }
             }
 
-            Section(L("应用数据", "App Data")) {
-                ForEach(QuickLocation.appData) { location in
-                    Label(location.title, systemImage: location.systemImage)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .tag(SidebarSelection.appDataLocation(location.id))
-                        .help(location.url.path)
+            if showAppDataSection, !visibleAppData.isEmpty {
+                Section(L("应用数据", "App Data")) {
+                    ForEach(visibleAppData) { location in
+                        Label(location.title, systemImage: location.systemImage)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .tag(SidebarSelection.appDataLocation(location.id))
+                            .help(location.url.path)
+                    }
                 }
             }
 
-            Section {
-                ForEach(ruleGroups) { group in
-                    Label(group.displayName, systemImage: "line.3.horizontal.decrease.circle")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .tag(SidebarSelection.rule(group.id))
-                        .contextMenu {
-                            Button(L("编辑规则组…", "Edit Rule Group…")) { onEditRule(group) }
-                            Button(L("显示设置…", "Display Settings…")) { onDisplayRule(group) }
-                            Button(L("删除规则组…", "Delete Rule Group…"), role: .destructive) { onDeleteRule(group) }
-                        }
-                        .help(L("选择并应用规则组", "Select and apply this rule group"))
-                }
-            } header: {
-                HStack {
-                    Text(L("自定义分组", "Custom Groups"))
-                    Spacer()
-                    Button(action: onAddRule) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 11, weight: .semibold))
+            if showCustomGroupsSection {
+                Section {
+                    ForEach(ruleGroups) { group in
+                        Label(group.displayName, systemImage: "line.3.horizontal.decrease.circle")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .tag(SidebarSelection.rule(group.id))
+                            .contextMenu {
+                                Button(L("编辑规则组…", "Edit Rule Group…")) { onEditRule(group) }
+                                Button(L("显示设置…", "Display Settings…")) { onDisplayRule(group) }
+                                Button(L("删除规则组…", "Delete Rule Group…"), role: .destructive) { onDeleteRule(group) }
+                            }
+                            .help(L("选择并应用规则组", "Select and apply this rule group"))
                     }
-                    .buttonStyle(.borderless)
-                    .help(L("添加规则组", "Add rule group"))
+                } header: {
+                    HStack {
+                        Text(L("自定义分组", "Custom Groups"))
+                        Spacer()
+                        Button(action: onAddRule) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .buttonStyle(.borderless)
+                        .help(L("添加规则组", "Add rule group"))
+                    }
+                    .padding(.trailing, 6)
                 }
-                .padding(.trailing, 6)
             }
 
         }

@@ -15,6 +15,10 @@ struct SettingsView: View {
 
     @AppStorage(AppSettings.languageKey) private var language = AppLanguage.system.rawValue
     @AppStorage(AppSettings.themeKey) private var theme = AppTheme.system.rawValue
+    @AppStorage(AppSettings.appDataSectionKey) private var showAppDataSection = true
+    @AppStorage(AppSettings.customGroupsSectionKey) private var showCustomGroupsSection = true
+    @AppStorage(AppSettings.hiddenAppDataKey) private var hiddenAppDataIDs = ""
+    @ObservedObject private var pinnedDirectories = PinnedDirectoryStore.shared
 
     @State private var tab: SettingsTab = .general
     @State private var newPath = ""
@@ -24,6 +28,7 @@ struct SettingsView: View {
 
     private enum SettingsTab: String, CaseIterable, Identifiable {
         case general
+        case sidebar
         case display
         case cache
         case scanning
@@ -34,6 +39,7 @@ struct SettingsView: View {
         var title: String {
             switch self {
             case .general: L("通用", "General")
+            case .sidebar: L("侧边栏", "Sidebar")
             case .display: L("显示", "Display")
             case .cache: L("缓存", "Cache")
             case .scanning: L("扫描", "Scanning")
@@ -44,6 +50,7 @@ struct SettingsView: View {
         var systemImage: String {
             switch self {
             case .general: "gearshape"
+            case .sidebar: "sidebar.left"
             case .display: "paintpalette"
             case .cache: "externaldrive"
             case .scanning: "magnifyingglass"
@@ -68,6 +75,14 @@ struct SettingsView: View {
                           systemImage: SettingsTab.general.systemImage)
                 }
                 .tag(SettingsTab.general)
+
+            Form { sidebarSettings }
+                .formStyle(.grouped)
+                .tabItem {
+                    Label(SettingsTab.sidebar.title,
+                          systemImage: SettingsTab.sidebar.systemImage)
+                }
+                .tag(SettingsTab.sidebar)
 
             Form { displaySettings }
                 .formStyle(.grouped)
@@ -196,6 +211,111 @@ struct SettingsView: View {
             Text(L("跟随系统会随 macOS 自动切换浅色或深色。", "System follows the macOS light or dark appearance automatically."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var sidebarSettings: some View {
+        Section(L("常用目录", "Pinned Folders")) {
+            if pinnedDirectories.paths.isEmpty {
+                Text(L("尚未固定任何目录。使用侧边栏“扫描”标题右侧的按钮，或在此添加。",
+                       "No pinned folders yet. Use the button next to the Scan header, or add one here."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(pinnedDirectories.paths, id: \.self) { path in
+                    HStack(spacing: 8) {
+                        Label(pinnedTitle(for: path), systemImage: "pin")
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(PathUtils.abbreviated(path))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Button(role: .destructive) {
+                            pinnedDirectories.remove(path)
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.borderless)
+                        .help(L("取消固定 \(pinnedTitle(for: path))",
+                                "Unpin \(pinnedTitle(for: path))"))
+                    }
+                }
+            }
+
+            HStack(spacing: 8) {
+                Button(L("添加常用目录…", "Add Pinned Folder…")) {
+                    choosePinnedDirectory()
+                }
+                Text(L("常用目录始终使用全局显示设置。", "Pinned folders always use the global display settings."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+
+        Section(L("侧边栏分组", "Sidebar Sections")) {
+            Toggle(L("显示应用数据", "Show App Data"), isOn: $showAppDataSection)
+            Text(L("关闭后整个“应用数据”分组会从侧边栏隐藏，不影响已扫描的内容。",
+                   "When off, the entire App Data section is hidden from the sidebar without affecting the current scan."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            if showAppDataSection {
+                ForEach(QuickLocation.appData) { location in
+                    Toggle(isOn: appDataVisibilityBinding(for: location.id)) {
+                        Label(location.title, systemImage: location.systemImage)
+                    }
+                    .padding(.leading, 14)
+                }
+            }
+
+            Toggle(L("显示自定义分组", "Show Custom Groups"), isOn: $showCustomGroupsSection)
+            Text(L("关闭后“自定义分组”标题和其中的规则组都会从侧边栏隐藏；已有的规则组不会删除。",
+                   "When off, the Custom Groups header and its rule groups are hidden from the sidebar; existing groups are kept."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var hiddenAppDataSet: Set<String> {
+        Set(hiddenAppDataIDs
+            .split(separator: ",")
+            .map(String.init))
+    }
+
+    private func appDataVisibilityBinding(for id: String) -> Binding<Bool> {
+        Binding(
+            get: { !hiddenAppDataSet.contains(id) },
+            set: { visible in
+                var hidden = hiddenAppDataSet
+                if visible {
+                    hidden.remove(id)
+                } else {
+                    hidden.insert(id)
+                }
+                hiddenAppDataIDs = hidden.sorted().joined(separator: ",")
+            }
+        )
+    }
+
+    private func pinnedTitle(for path: String) -> String {
+        FinderNames.displayName(for: path,
+                                fallback: PathUtils.displayName(for: path))
+    }
+
+    private func choosePinnedDirectory() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = L("添加", "Add")
+        panel.message = L("选择要固定到侧边栏的目录",
+                          "Choose folders to pin to the sidebar")
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls {
+            pinnedDirectories.add(url.path)
         }
     }
 

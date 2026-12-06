@@ -5,6 +5,8 @@ import Foundation
 /// one simply scans it with the app-wide settings.
 @MainActor
 final class PinnedDirectoryStore: ObservableObject {
+    static let shared = PinnedDirectoryStore()
+
     @Published private(set) var paths: [String]
 
     private static let key = "pinnedDirectoryPaths"
