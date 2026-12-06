@@ -45,7 +45,7 @@ enum DiskScanner {
         if let cachedRoot, changes?.isEmpty == true, !Task.isCancelled {
             return ScanResult(node: cachedRoot, retryPaths: [], hardLinkPaths: [])
         }
-        let rootURL = root.standardizedFileURL
+        let rootURL = root.resolvingSymlinksInPath().standardizedFileURL
         let rootName = displayName(for: rootURL)
         let shared = SharedState(trackHardLinks: trackHardLinks, progress: progress)
         let rootFilter = policy.children(of: rootURL.path)
@@ -73,7 +73,8 @@ enum DiskScanner {
             let isDirectory = values.isDirectory == true
             if !isDirectory, shared.shouldRecheck(values) { rootHasHardLinks = true }
             let size = isDirectory ? 0 : Int64(values.totalFileAllocatedSize ?? 0)
-            slots.append(DiskNode(path: entry.path, name: name, isDirectory: isDirectory, size: size,
+            slots.append(DiskNode(path: joining(rootURL.path, name), name: name,
+                                  isDirectory: isDirectory, size: size,
                                   fileCount: isDirectory ? 0 : 1))
         }
         if rootHasHardLinks { shared.recordHardLinks(in: "") }
@@ -93,13 +94,14 @@ enum DiskScanner {
         let results = await withTaskCancellationHandler {
             await withTaskGroup(of: ScanEvent.self) { group in
                 let rescanAll = changes?.needsFullWalk("") == true
-                @Sendable func scanEntry(_ url: URL, at index: Int) async -> ScanEvent {
+                @Sendable func scanEntry(_ url: URL, at index: Int, absolutePath: String) async -> ScanEvent {
                     await withCheckedContinuation { continuation in
                         // Synchronous filesystem calls and recursive walks must
                         // not occupy the executor that publishes refresh batches.
                         DispatchQueue.global(qos: .utility).async {
                             let cached = baselines[index]
                             let node = scanDirectory(url: url, name: cached.name, path: cached.name,
+                                                     absolutePath: absolutePath,
                                                      policy: policy, cached: cached, changes: rescanAll ? nil : changes,
                                                      shared: shared, slot: index)
                             continuation.resume(returning: .entry(index, node))
@@ -125,7 +127,8 @@ enum DiskScanner {
                 var pending = workOrder.makeIterator()
                 for index in workOrder.prefix(workerCount) {
                     let url = slots[index].url
-                    group.addTask { await scanEntry(url, at: index) }
+                    let absolutePath = slots[index].path
+                    group.addTask { await scanEntry(url, at: index, absolutePath: absolutePath) }
                     _ = pending.next()
                 }
 
@@ -142,7 +145,8 @@ enum DiskScanner {
                         remaining -= 1
                         if let next = pending.next(), !Task.isCancelled {
                             let url = slots[next].url
-                            group.addTask { await scanEntry(url, at: next) }
+                            let absolutePath = slots[next].path
+                            group.addTask { await scanEntry(url, at: next, absolutePath: absolutePath) }
                         }
                     case .refresh:
                         if let onPartial, !Task.isCancelled {
@@ -331,6 +335,7 @@ enum DiskScanner {
         url: URL,
         name: String,
         path: String,
+        absolutePath: String,
         policy: ScanPolicy,
         cached: DiskNode?,
         changes: ScanChanges?,
@@ -342,7 +347,7 @@ enum DiskScanner {
             at: url, includingPropertiesForKeys: Array(shared.entryKeys), options: []
         ) else {
             shared.retryDirectory(path)
-            return DiskNode(path: url.path, name: name, isDirectory: true, size: 0, fileCount: 0)
+            return DiskNode(path: absolutePath, name: name, isDirectory: true, size: 0, fileCount: 0)
         }
         let changes = changes?.needsFullWalk(path) == true ? nil : changes
         let cachedDirectories = changes == nil ? [:] : cached?.children.reduce(into: [String: DiskNode]()) {
@@ -370,12 +375,15 @@ enum DiskScanner {
 
             if values.isDirectory == true {
                 let childPath = path + "/" + childName
+                let childAbsolutePath = joining(absolutePath, childName)
                 let before = cachedDirectories[childName]
                 let child: DiskNode?
                 if let changes, !changes.affects(childPath), let before {
                     child = before
                 } else {
-                    child = scanDirectory(url: entry, name: childName, path: childPath, policy: policy,
+                    child = scanDirectory(url: entry, name: childName, path: childPath,
+                                          absolutePath: childAbsolutePath,
+                                          policy: policy,
                                           cached: before, changes: changes, shared: shared, slot: slot)
                 }
                 guard let child else { continue }
@@ -391,7 +399,8 @@ enum DiskScanner {
                 pendingFiles += 1
                 pendingBytes += size
                 if size >= fileNodeThreshold {
-                    children.append(DiskNode(path: entry.path, name: childName, isDirectory: false, size: size, fileCount: 1))
+                    children.append(DiskNode(path: joining(absolutePath, childName), name: childName,
+                                             isDirectory: false, size: size, fileCount: 1))
                     childBytes += size
                 }
                 if pendingFiles == 128 {
@@ -407,8 +416,12 @@ enum DiskScanner {
             if lhs.size == rhs.size { return lhs.name < rhs.name }
             return lhs.size > rhs.size
         }
-        return DiskNode(path: url.path, name: name, isDirectory: true, size: totalSize, fileCount: totalFiles,
+        return DiskNode(path: absolutePath, name: name, isDirectory: true, size: totalSize, fileCount: totalFiles,
                         children: children, hiddenBytes: max(0, totalSize - childBytes))
+    }
+
+    private static func joining(_ parent: String, _ name: String) -> String {
+        parent == "/" ? "/" + name : parent + "/" + name
     }
 
     private static func displayName(for url: URL) -> String {

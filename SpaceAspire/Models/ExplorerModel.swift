@@ -47,8 +47,10 @@ final class ExplorerModel: ObservableObject {
 
     func scan(url: URL? = nil, policy: ScanPolicy? = nil, useCache: Bool = true) {
         if let url {
-            scanRoot = url.standardizedFileURL
+            scanRoot = url.resolvingSymlinksInPath().standardizedFileURL
             UserDefaults.standard.set(scanRoot.path, forKey: Self.lastRootKey)
+        } else {
+            scanRoot = scanRoot.resolvingSymlinksInPath().standardizedFileURL
         }
 
         scanTask?.cancel()
