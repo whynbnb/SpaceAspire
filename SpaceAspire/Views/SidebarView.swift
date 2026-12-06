@@ -17,27 +17,59 @@ struct SidebarView: View {
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
     @State private var existingPaths: Set<String> = []
 
+    /// A single sidebar row can be active at a time. Quick locations are
+    /// matched by their exact path, so a parent root never stays selected
+    /// while a child location is active.
+    private enum SidebarSelection: Hashable {
+        case scanLocation(String)
+        case appDataLocation(String)
+        case rule(UUID)
+    }
+
+    private var selection: Binding<SidebarSelection?> {
+        Binding(
+            get: { currentSelection },
+            set: { value in
+                guard let value else { return }
+                switch value {
+                case .scanLocation(let id):
+                    guard let location = QuickLocation.scanRoots.first(where: { $0.id == id }) else { return }
+                    onScan(location.url)
+                case .appDataLocation(let id):
+                    guard let location = QuickLocation.appData.first(where: { $0.id == id }) else { return }
+                    onSelectPath(location.url.path)
+                case .rule(let id):
+                    guard let group = ruleGroups.first(where: { $0.id == id }) else { return }
+                    onSelectRule(group)
+                }
+            }
+        )
+    }
+
+    private var currentSelection: SidebarSelection? {
+        if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
+            return .rule(selectedRuleID)
+        }
+        guard let path = explorer.current?.path else { return nil }
+        let key = PathUtils.canonical(path)
+        if let location = QuickLocation.appData.first(where: { PathUtils.canonical($0.url.path) == key }) {
+            return .appDataLocation(location.id)
+        }
+        if let location = QuickLocation.scanRoots.first(where: { PathUtils.canonical($0.url.path) == key }) {
+            return .scanLocation(location.id)
+        }
+        return nil
+    }
+
     var body: some View {
-        List {
+        List(selection: selection) {
             Section(L("扫描", "Scan")) {
                 ForEach(QuickLocation.scanRoots) { location in
-                    Button {
-                        onScan(location.url)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Label(location.title, systemImage: location.systemImage)
-                            Spacer(minLength: 4)
-                            if selectedRuleID == nil && isCurrentRoot(location) {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                    Label(location.title, systemImage: location.systemImage)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(location.url.path)
+                        .tag(SidebarSelection.scanLocation(location.id))
+                        .help(location.url.path)
                 }
 
                 Button {
@@ -47,58 +79,39 @@ struct SidebarView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .selectionDisabled()
             }
 
             Section(L("应用数据", "App Data")) {
                 ForEach(QuickLocation.appData) { location in
-                    Button {
-                        onSelectPath(location.url.path)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Label(location.title, systemImage: location.systemImage)
-                            Spacer(minLength: 4)
-                            if selectedRuleID == nil && isCurrentPath(location) {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(.secondary)
-                            } else if !existingPaths.contains(location.url.path) {
-                                Image(systemName: "questionmark.circle")
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(.tertiary)
-                            }
+                    HStack(spacing: 6) {
+                        Label(location.title, systemImage: location.systemImage)
+                        Spacer(minLength: 4)
+                        if !existingPaths.contains(location.url.path) {
+                            Image(systemName: "questionmark.circle")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.tertiary)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .tag(SidebarSelection.appDataLocation(location.id))
                     .help(location.url.path)
                 }
             }
 
             Section {
                 ForEach(ruleGroups) { group in
-                    Button {
-                        onSelectRule(group)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Label(group.displayName, systemImage: "line.3.horizontal.decrease.circle")
-                            Spacer(minLength: 4)
-                            if selectedRuleID == group.id {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                    Label(group.displayName, systemImage: "line.3.horizontal.decrease.circle")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button(L("编辑规则组…", "Edit Rule Group…")) { onEditRule(group) }
-                        Button(L("显示设置…", "Display Settings…")) { onDisplayRule(group) }
-                        Button(L("删除规则组…", "Delete Rule Group…"), role: .destructive) { onDeleteRule(group) }
-                    }
-                    .help(L("选择并应用规则组", "Select and apply this rule group"))
+                        .tag(SidebarSelection.rule(group.id))
+                        .contextMenu {
+                            Button(L("编辑规则组…", "Edit Rule Group…")) { onEditRule(group) }
+                            Button(L("显示设置…", "Display Settings…")) { onDisplayRule(group) }
+                            Button(L("删除规则组…", "Delete Rule Group…"), role: .destructive) { onDeleteRule(group) }
+                        }
+                        .help(L("选择并应用规则组", "Select and apply this rule group"))
                 }
             } header: {
                 HStack {
@@ -120,15 +133,6 @@ struct SidebarView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshExistingPaths()
         }
-    }
-
-    private func isCurrentRoot(_ location: QuickLocation) -> Bool {
-        PathUtils.canonical(explorer.scanRoot.path) == PathUtils.canonical(location.url.path)
-    }
-
-    private func isCurrentPath(_ location: QuickLocation) -> Bool {
-        guard let current = explorer.current else { return false }
-        return PathUtils.canonical(current.path) == PathUtils.canonical(location.url.path)
     }
 
     private func refreshExistingPaths() {
