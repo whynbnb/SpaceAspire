@@ -54,7 +54,7 @@ enum DiskScanner {
 
         guard let entries = try? FileManager.default.contentsOfDirectory(
             at: rootURL,
-            includingPropertiesForKeys: Array(shared.entryKeys),
+            includingPropertiesForKeys: shared.entryKeyArray,
             options: []
         ) else { return nil }
 
@@ -252,6 +252,7 @@ enum DiskScanner {
     /// running byte totals for live tree updates.
     private final class SharedState: @unchecked Sendable {
         let entryKeys: Set<URLResourceKey>
+        let entryKeyArray: [URLResourceKey]
         private let trackHardLinks: Bool
         private let lock = NSLock()
         private let progress: @Sendable (ScanProgress) -> Void
@@ -266,6 +267,7 @@ enum DiskScanner {
         init(trackHardLinks: Bool, progress: @escaping @Sendable (ScanProgress) -> Void) {
             self.trackHardLinks = trackHardLinks
             self.entryKeys = trackHardLinks ? DiskScanner.entryKeys.union([.linkCountKey]) : DiskScanner.entryKeys
+            self.entryKeyArray = Array(self.entryKeys)
             self.progress = progress
         }
 
@@ -344,8 +346,29 @@ enum DiskScanner {
         slot: Int
     ) -> DiskNode? {
         if shared.isCancelled { return nil }
+        // Foundation returns autoreleased URLs and resource values for every
+        // entry. Without a pool at each directory boundary those objects pile
+        // up for the whole lifetime of one top-level worker and can add
+        // hundreds of megabytes while a large folder is being scanned.
+        return autoreleasepool {
+            scanDirectoryBody(url: url, name: name, path: path, absolutePath: absolutePath,
+                              policy: policy, cached: cached, changes: changes, shared: shared, slot: slot)
+        }
+    }
+
+    private static func scanDirectoryBody(
+        url: URL,
+        name: String,
+        path: String,
+        absolutePath: String,
+        policy: ScanPolicy,
+        cached: DiskNode?,
+        changes: ScanChanges?,
+        shared: SharedState,
+        slot: Int
+    ) -> DiskNode? {
         guard let entries = try? FileManager.default.contentsOfDirectory(
-            at: url, includingPropertiesForKeys: Array(shared.entryKeys), options: []
+            at: url, includingPropertiesForKeys: shared.entryKeyArray, options: []
         ) else {
             shared.retryDirectory(path)
             return DiskNode(path: absolutePath, name: name, isDirectory: true, size: 0, fileCount: 0)
