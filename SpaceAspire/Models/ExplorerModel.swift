@@ -91,7 +91,7 @@ final class ExplorerModel: ObservableObject {
             // Flatten live snapshots too. Matching branches that have already
             // finished appear as top-level tiles while the rest of the disk is
             // still scanning, instead of waiting for the final snapshot.
-            self.showTree(partial, animate: false)
+            self.showTree(partial, animate: self.root != nil)
         }
 
         scanTask = Task(priority: .utility) { [weak self] in

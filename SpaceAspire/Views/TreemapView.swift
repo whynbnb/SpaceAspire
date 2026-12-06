@@ -350,6 +350,7 @@ struct TreemapView: View {
     let onPreview: (DiskNode) -> Void
 
     @State private var hoveredID: String?
+    @State private var hoverPoint: CGPoint = .zero
     @State private var contextNode: DiskNode?
     @State private var layoutCache = TreemapLayoutCache()
     @State private var sizeCache = SizeTextCache()
@@ -384,6 +385,7 @@ struct TreemapView: View {
                     .onContinuousHover { phase in
                         switch phase {
                         case .active(let location):
+                            hoverPoint = location
                             let hit = tiles.last { $0.rect.contains(location) }
                             if hit?.id != hoveredID {
                                 hoveredID = hit?.id
@@ -418,8 +420,8 @@ struct TreemapView: View {
                 if let hoveredTile {
                     tooltip(for: hoveredTile.node)
                         .offset(
-                            x: min(max(hoveredTile.rect.minX + 14, 8), max(8, geo.size.width - 300)),
-                            y: min(max(hoveredTile.rect.minY + 14, 8), max(8, geo.size.height - 200))
+                            x: min(max(hoverPoint.x + 14, 8), max(8, geo.size.width - 300)),
+                            y: min(max(hoverPoint.y + 14, 8), max(8, geo.size.height - 200))
                         )
                 }
             }
