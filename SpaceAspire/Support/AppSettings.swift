@@ -62,12 +62,14 @@ enum AppSettings {
 enum AppLocalization {
     private final class Cache: @unchecked Sendable {
         private let lock = NSLock()
+        private var language: AppLanguage?
         private var english: Bool?
+        private var localeEnglish: Bool?
         private var locale: Locale?
 
         func isEnglish(_ language: AppLanguage) -> Bool {
             lock.lock()
-            if let english {
+            if self.language == language, let english {
                 lock.unlock()
                 return english
             }
@@ -84,6 +86,7 @@ enum AppLocalization {
             }
 
             lock.lock()
+            self.language = language
             english = value
             lock.unlock()
             return value
@@ -91,7 +94,7 @@ enum AppLocalization {
 
         func locale(isEnglish: Bool) -> Locale {
             lock.lock()
-            if let locale {
+            if localeEnglish == isEnglish, let locale {
                 lock.unlock()
                 return locale
             }
@@ -99,6 +102,7 @@ enum AppLocalization {
 
             let value = Locale(identifier: isEnglish ? "en_US" : "zh_CN")
             lock.lock()
+            localeEnglish = isEnglish
             locale = value
             lock.unlock()
             return value
@@ -106,7 +110,9 @@ enum AppLocalization {
 
         func invalidate() {
             lock.lock()
+            language = nil
             english = nil
+            localeEnglish = nil
             locale = nil
             lock.unlock()
         }
