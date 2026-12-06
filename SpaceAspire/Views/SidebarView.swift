@@ -4,7 +4,10 @@ struct SidebarView: View {
     @ObservedObject var explorer: ExplorerModel
     let onScan: (URL) -> Void
     let onSelectPath: (String) -> Void
-    let onAddDirectory: () -> Void
+    let onOpenDirectory: () -> Void
+    let onPinDirectory: () -> Void
+    let onUnpinDirectory: (String) -> Void
+    @ObservedObject var pinnedDirectories: PinnedDirectoryStore
     let ruleGroups: [ScanRuleGroup]
     let selectedRuleID: UUID?
     let onAddRule: () -> Void
@@ -22,6 +25,7 @@ struct SidebarView: View {
     private enum SidebarSelection: Hashable {
         case scanLocation(String)
         case appDataLocation(String)
+        case pinnedDirectory(String)
         case rule(UUID)
     }
 
@@ -49,6 +53,8 @@ struct SidebarView: View {
         case .appDataLocation(let id):
             guard let location = QuickLocation.appData.first(where: { $0.id == id }) else { return }
             onSelectPath(location.url.path)
+        case .pinnedDirectory(let path):
+            onSelectPath(path)
         case .rule(let id):
             guard let group = ruleGroups.first(where: { $0.id == id }) else { return }
             onSelectRule(group)
@@ -58,6 +64,9 @@ struct SidebarView: View {
     private var currentSelection: SidebarSelection? {
         if let missing = explorer.unavailablePath {
             let key = PathUtils.canonical(missing)
+            if pinnedDirectories.paths.contains(where: { PathUtils.canonical($0) == key }) {
+                return .pinnedDirectory(key)
+            }
             if let location = QuickLocation.scanRoots.first(where: {
                 PathUtils.canonical($0.url.path) == key
             }) {
@@ -92,6 +101,14 @@ struct SidebarView: View {
                 best = (root.count, .appDataLocation(location.id))
             }
         }
+
+        for path in pinnedDirectories.paths {
+            let root = PathUtils.canonical(path)
+            guard isAtOrInside(currentPath, root) else { continue }
+            if root.count >= (best?.depth ?? -1) {
+                best = (root.count, .pinnedDirectory(root))
+            }
+        }
         return best?.selection
     }
 
@@ -99,9 +116,17 @@ struct SidebarView: View {
         path == root || path.hasPrefix(root + "/")
     }
 
+    private func pinnedTitle(for path: String) -> String {
+        let canonical = PathUtils.canonical(path)
+        if canonical == PathUtils.canonical(QuickLocation.homeDirectory.path) {
+            return L("主目录", "Home")
+        }
+        return PathUtils.displayName(for: canonical)
+    }
+
     var body: some View {
         List(selection: selection) {
-            Section(L("扫描", "Scan")) {
+            Section {
                 ForEach(QuickLocation.scanRoots) { location in
                     Label(location.title, systemImage: location.systemImage)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -109,15 +134,42 @@ struct SidebarView: View {
                         .tag(SidebarSelection.scanLocation(location.id))
                         .help(location.url.path)
                 }
-
-                Button {
-                    onAddDirectory()
-                } label: {
-                    Label(L("选择文件夹…", "Choose Folder…"), systemImage: "folder.badge.plus")
-                        .contentShape(Rectangle())
+            } header: {
+                HStack {
+                    Text(L("扫描", "Scan"))
+                    Spacer()
+                    Button(action: onOpenDirectory) {
+                        Image(systemName: "folder")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .buttonStyle(.borderless)
+                    .help(L("临时打开文件夹…", "Open Folder Temporarily…"))
+                    Button(action: onPinDirectory) {
+                        Image(systemName: "folder.badge.plus")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .buttonStyle(.borderless)
+                    .help(L("添加到左侧栏…", "Add to Sidebar…"))
                 }
-                .buttonStyle(.plain)
-                .selectionDisabled()
+            }
+
+            if !pinnedDirectories.paths.isEmpty {
+                Section(L("常用目录", "Pinned Folders")) {
+                    ForEach(pinnedDirectories.paths, id: \.self) { path in
+                        Label(pinnedTitle(for: path), systemImage: "pin")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .tag(SidebarSelection.pinnedDirectory(path))
+                            .contextMenu {
+                                Button {
+                                    onUnpinDirectory(path)
+                                } label: {
+                                    Label(L("取消固定", "Unpin"), systemImage: "pin.slash")
+                                }
+                            }
+                            .help(path)
+                    }
+                }
             }
 
             Section(L("应用数据", "App Data")) {

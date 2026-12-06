@@ -61,6 +61,7 @@ Every option can either inherit the app-wide value from **Settings → Display**
 - Sidebar locations stay selectable when a folder is missing; the main pane shows a Folder Not Found state and clears the previous tree. Its breadcrumb stays visible so an existing parent can be opened, and the back button also goes up one level.
 - Add custom excluded folders by typing a path or choosing one.
 - **Temporary Scan (Include Sensitive Paths)** affects only that scan and does not change settings.
+- The **Scan** header has two compact buttons: open a folder temporarily, or pin it under **Pinned Folders**. Pinned folders can only be unpinned and always use the app-wide display settings.
 - After changing scan settings, use **Apply and Rescan**.
 
 ## Cache and Incremental Refresh

@@ -6,6 +6,7 @@ struct ContentView: View {
     @StateObject private var explorer = ExplorerModel()
     @StateObject private var notes = NoteStore()
     @StateObject private var ignoredFolders = IgnoreStore()
+    @StateObject private var pinnedDirectories = PinnedDirectoryStore()
     @State private var detailPath: String?
     @State private var quickLook = QuickLookPreviewer()
     @State private var appPreviewURL: URL?
@@ -170,9 +171,12 @@ struct ContentView: View {
                 onSelectPath: { path in
                     select(path: path)
                 },
-                onAddDirectory: {
-                    chooseDirectory(forScan: true)
+                onOpenDirectory: openDirectoryTemporarily,
+                onPinDirectory: pinDirectoryToSidebar,
+                onUnpinDirectory: { path in
+                    pinnedDirectories.remove(path)
                 },
+                pinnedDirectories: pinnedDirectories,
                 ruleGroups: ruleGroups,
                 selectedRuleID: selectedRuleID,
                 onAddRule: { editingRule = ScanRuleGroup() },
@@ -504,19 +508,33 @@ struct ContentView: View {
         }
     }
 
+    private func openDirectoryTemporarily() {
+        guard let url = pickDirectory(
+            prompt: L("打开", "Open"),
+            message: L("临时分析该目录，不会添加到左侧栏。",
+                       "Analyze this folder without adding it to the sidebar.")
+        ) else { return }
+        clearRuleSelection()
+        detailPath = nil
+        explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url), useCache: false)
+    }
+
+    private func pinDirectoryToSidebar() {
+        guard let url = pickDirectory(
+            prompt: L("添加", "Add"),
+            message: L("将该目录固定到左侧栏，使用软件当前的显示设置。",
+                       "Pin this folder to the sidebar and use the app's display settings.")
+        ) else { return }
+        guard let path = pinnedDirectories.add(url.path) else { return }
+        select(path: path)
+    }
+
     private func chooseDirectory(forScan: Bool) {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.canCreateDirectories = false
-        panel.prompt = forScan ? L("扫描", "Scan") : L("选择", "Choose")
-        panel.message = forScan
+        let prompt = forScan ? L("扫描", "Scan") : L("选择", "Choose")
+        let message = forScan
             ? L("选择要分析磁盘占用的目录", "Choose a folder to analyze disk usage")
             : L("选择要标记和备注的目录", "Choose a folder to mark and annotate")
-        panel.directoryURL = explorer.scanRoot
-
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let url = pickDirectory(prompt: prompt, message: message) else { return }
 
         if forScan {
             clearRuleSelection()
@@ -525,5 +543,18 @@ struct ContentView: View {
         } else {
             select(path: url.path)
         }
+    }
+
+    private func pickDirectory(prompt: String, message: String) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+        panel.prompt = prompt
+        panel.message = message
+        panel.directoryURL = explorer.scanRoot
+        guard panel.runModal() == .OK else { return nil }
+        return panel.url
     }
 }
