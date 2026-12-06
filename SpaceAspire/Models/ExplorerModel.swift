@@ -9,6 +9,7 @@ final class ExplorerModel: ObservableObject {
     @Published private(set) var selectedNode: DiskNode?
     @Published private(set) var isScanning = false
     @Published private(set) var isIncrementalScan = false
+    @Published private(set) var treeRevision = 0
     @Published private(set) var lastScanDuration: TimeInterval = 0
     let progress = ScanProgressStore()
     /// True until the displayed snapshot has been fully refreshed.
@@ -175,6 +176,7 @@ final class ExplorerModel: ObservableObject {
             root = node
             if !stack.isEmpty { stack = refreshedStack }
             selectedNode = selection
+            treeRevision &+= 1
         }
     }
 

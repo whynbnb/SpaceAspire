@@ -262,8 +262,55 @@ enum TreemapLayout {
     }
 }
 
+@MainActor
+private final class TreemapLayoutCache {
+    private struct Key: Equatable {
+        let revision: Int
+        let nodeID: String?
+        let width: CGFloat
+        let height: CGFloat
+        let recursive: Bool
+        let applyIgnored: Bool
+        let ignoredPaths: Set<String>
+    }
+
+    private var key: Key?
+    private var tiles: [TreemapTile] = []
+
+    func tiles(
+        for node: DiskNode?,
+        revision: Int,
+        in rect: CGRect,
+        recursive: Bool,
+        ignoredPaths: Set<String>,
+        applyIgnored: Bool
+    ) -> [TreemapTile] {
+        let key = Key(
+            revision: revision,
+            nodeID: node?.id,
+            width: rect.width,
+            height: rect.height,
+            recursive: recursive,
+            applyIgnored: applyIgnored,
+            ignoredPaths: ignoredPaths
+        )
+        if key == self.key { return tiles }
+
+        self.key = key
+        tiles = TreemapLayout.tiles(
+            for: node,
+            in: rect,
+            recursive: recursive,
+            ignoredPaths: ignoredPaths,
+            applyIgnored: applyIgnored
+        )
+        return tiles
+    }
+}
+
 struct TreemapView: View {
     let node: DiskNode?
+    let revision: Int
     let selectedID: String?
     let isLoading: Bool
     let recursive: Bool
@@ -279,16 +326,20 @@ struct TreemapView: View {
     let onPreview: (DiskNode) -> Void
 
     @State private var hoveredID: String?
-    @State private var hoverPoint: CGPoint = .zero
-    @State private var contextNode: DiskNode?
+    @State private var layoutCache = TreemapLayoutCache()
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
     var body: some View {
         GeometryReader { geo in
             let rect = CGRect(origin: .zero, size: geo.size)
-            let tiles = TreemapLayout.tiles(for: node, in: rect, recursive: recursive,
-                                            ignoredPaths: ignores.paths,
-                                            applyIgnored: applyIgnored)
+            let tiles = layoutCache.tiles(
+                for: node,
+                revision: revision,
+                in: rect,
+                recursive: recursive,
+                ignoredPaths: ignores.paths,
+                applyIgnored: applyIgnored
+            )
             let hoveredTile = tiles.last { $0.id == hoveredID }
 
             ZStack {
@@ -307,12 +358,14 @@ struct TreemapView: View {
                     .onContinuousHover { phase in
                         switch phase {
                         case .active(let location):
-                            hoverPoint = location
                             let hit = tiles.last { $0.rect.contains(location) }
-                            hoveredID = hit?.id
-                            if hit != nil { contextNode = hit?.node }
+                            if hit?.id != hoveredID {
+                                hoveredID = hit?.id
+                            }
                         case .ended:
-                            hoveredID = nil
+                            if hoveredID != nil {
+                                hoveredID = nil
+                            }
                         }
                     }
                     .gesture(
@@ -330,7 +383,7 @@ struct TreemapView: View {
                     )
             }
             .contextMenu {
-                if let node = contextNode {
+                if let node = hoveredTile?.node {
                     contextMenu(for: node)
                 }
             }
@@ -338,8 +391,8 @@ struct TreemapView: View {
                 if let hoveredTile {
                     tooltip(for: hoveredTile.node)
                         .offset(
-                            x: min(max(hoverPoint.x + 14, 8), max(8, geo.size.width - 300)),
-                            y: min(max(hoverPoint.y + 14, 8), max(8, geo.size.height - 200))
+                            x: min(max(hoveredTile.rect.minX + 14, 8), max(8, geo.size.width - 300)),
+                            y: min(max(hoveredTile.rect.minY + 14, 8), max(8, geo.size.height - 200))
                         )
                 }
             }

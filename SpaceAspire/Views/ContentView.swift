@@ -80,6 +80,7 @@ struct ContentView: View {
 
             TreemapView(
                 node: explorer.current,
+                revision: explorer.treeRevision,
                 selectedID: explorer.selectedNode?.id,
                 isLoading: explorer.isScanning,
                 recursive: recursiveDisplayEnabled,
