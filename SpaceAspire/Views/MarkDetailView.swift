@@ -517,7 +517,17 @@ struct MarkDetailView: View {
                 }
             }
 
-            pinButton(path)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    pinButton(path)
+                    copyButton(path)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    pinButton(path)
+                    copyButton(path)
+                }
+            }
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
@@ -530,19 +540,6 @@ struct MarkDetailView: View {
                     permanentDeleteButton(path)
                 }
             }
-
-            Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(path, forType: .string)
-                showCopied = true
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 1_500_000_000)
-                    showCopied = false
-                }
-            } label: {
-                Label(showCopied ? L("已复制", "Copied") : L("复制路径", "Copy Path"), systemImage: "doc.on.doc")
-            }
-            .buttonStyle(.bordered)
         }
     }
 
@@ -552,9 +549,10 @@ struct MarkDetailView: View {
             Button {
                 onEnter(path)
             } label: {
-                Label(L("进入文件夹", "Open Folder"), systemImage: "arrow.right.circle")
+                Label(L("进入", "Open"), systemImage: "arrow.right.circle")
             }
             .buttonStyle(.bordered)
+            .help(L("进入文件夹", "Open folder"))
         }
     }
 
@@ -564,9 +562,10 @@ struct MarkDetailView: View {
             Button {
                 onGoToRoot()
             } label: {
-                Label(L("回到根目录", "Go to Root Folder"), systemImage: "arrow.up.to.line")
+                Label(L("根目录", "Root"), systemImage: "arrow.up.to.line")
             }
             .buttonStyle(.bordered)
+            .help(L("回到扫描根目录", "Go to the scan root"))
         }
     }
 
@@ -581,11 +580,14 @@ struct MarkDetailView: View {
                     pinnedDirectories.add(path)
                 }
             } label: {
-                Label(pinned ? L("取消固定", "Unpin") : L("固定到侧边栏", "Pin to Sidebar"),
+                Label(pinned ? L("取消固定", "Unpin") : L("固定", "Pin"),
                       systemImage: pinned ? "pin.slash" : "pin")
             }
             .buttonStyle(.bordered)
             .disabled(!info.exists)
+            .help(pinned
+                  ? L("从侧边栏取消固定", "Unpin from the sidebar")
+                  : L("固定到侧边栏", "Pin to the sidebar"))
         }
     }
 
@@ -599,11 +601,12 @@ struct MarkDetailView: View {
                     delete(path: path)
                 }
             } label: {
-                Label(confirmTrash ? L("移到废纸篓…", "Move to Trash…") : L("移到废纸篓", "Move to Trash"),
+                Label(confirmTrash ? L("废纸篓…", "Trash…") : L("废纸篓", "Trash"),
                       systemImage: "trash")
             }
             .buttonStyle(.bordered)
             .tint(.red)
+            .help(L("移到废纸篓", "Move to the Trash"))
         }
     }
 
@@ -613,20 +616,39 @@ struct MarkDetailView: View {
             Button(role: .destructive) {
                 confirmPermanentDelete = true
             } label: {
-                Label(L("永久删除…", "Delete Permanently…"), systemImage: "trash.slash")
+                Label(L("永久删除…", "Delete…"), systemImage: "trash.slash")
             }
             .buttonStyle(.bordered)
             .tint(.red)
+            .help(L("永久删除，不经过废纸篓", "Delete permanently without using the Trash"))
         }
+    }
+
+    private func copyButton(_ path: String) -> some View {
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(path, forType: .string)
+            showCopied = true
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                showCopied = false
+            }
+        } label: {
+            Label(showCopied ? L("已复制", "Copied") : L("复制", "Copy"),
+                  systemImage: "doc.on.doc")
+        }
+        .buttonStyle(.bordered)
+        .help(L("复制路径", "Copy path"))
     }
 
     private func revealButton(_ path: String) -> some View {
         Button {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         } label: {
-            Label(L("在 Finder 中显示", "Show in Finder"), systemImage: "finder")
+            Label(L("显示", "Reveal"), systemImage: "finder")
         }
         .buttonStyle(.bordered)
+        .help(L("在 Finder 中显示", "Show in Finder"))
     }
 
     @ViewBuilder
@@ -635,10 +657,11 @@ struct MarkDetailView: View {
             Button {
                 onScanHere(URL(fileURLWithPath: path, isDirectory: true))
             } label: {
-                Label(L("扫描此目录", "Scan This Folder"), systemImage: "scope")
+                Label(L("扫描", "Scan"), systemImage: "scope")
             }
             .buttonStyle(.bordered)
             .disabled(!info.exists)
+            .help(L("以该目录重新扫描", "Rescan from this folder"))
         }
     }
 
