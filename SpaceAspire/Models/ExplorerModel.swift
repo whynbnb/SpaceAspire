@@ -23,6 +23,9 @@ final class ExplorerModel: ObservableObject {
     private var journalTask: Task<(ScanJournal?, ScanChanges?), Never>?
     private var scanID = UUID()
     private var presentationEvaluator: ScanRuleEvaluator?
+    /// A refresh keeps the existing tree and drill path on screen while the
+    /// new scan runs, then swaps in the refreshed nodes at the same level.
+    private var keepsNavigationDuringScan = false
 
     private static let lastRootKey = "lastScanRootPath"
 
@@ -45,7 +48,7 @@ final class ExplorerModel: ObservableObject {
         return [root] + stack
     }
 
-    func scan(url: URL? = nil, policy: ScanPolicy? = nil, useCache: Bool = true) {
+    func scan(url: URL? = nil, policy: ScanPolicy? = nil, useCache: Bool = true, keepNavigation: Bool = false) {
         if let url {
             scanRoot = url.resolvingSymlinksInPath().standardizedFileURL
             UserDefaults.standard.set(scanRoot.path, forKey: Self.lastRootKey)
@@ -63,12 +66,15 @@ final class ExplorerModel: ObservableObject {
         let target = scanRoot
         let effectivePolicy = policy ?? ScanPolicy.current
         presentationEvaluator = effectivePolicy.ruleEvaluator
+        keepsNavigationDuringScan = keepNavigation
 
         isScanning = true
         isIncrementalScan = false
-        root = nil
-        stack = []
-        selectedNode = nil
+        if !keepNavigation {
+            root = nil
+            stack = []
+            selectedNode = nil
+        }
         progress.reset()
         lastScanDuration = 0
         isShowingCachedData = false
@@ -88,6 +94,9 @@ final class ExplorerModel: ObservableObject {
         }
         let partialHandler: @Sendable (DiskNode) async -> Void = { @MainActor [weak self] partial in
             guard let self, self.scanID == id else { return }
+            // Keep the current level on screen during a refresh; the finished
+            // tree is swapped in below with the same drill path.
+            guard !keepNavigation else { return }
             // Flatten live snapshots too. Matching branches that have already
             // finished appear as top-level tiles while the rest of the disk is
             // still scanning, instead of waiting for the final snapshot.
@@ -145,6 +154,7 @@ final class ExplorerModel: ObservableObject {
 
             guard self.scanID == id, !Task.isCancelled else { return }
             self.isScanning = false
+            self.keepsNavigationDuringScan = false
             if let result {
                 self.showTree(result.node, animate: live && self.root != nil)
                 self.isShowingCachedData = false
@@ -207,6 +217,11 @@ final class ExplorerModel: ObservableObject {
         scanID = UUID()
         isScanning = false
         isIncrementalScan = false
+        // A cancelled refresh keeps the previous tree at the current level.
+        if keepsNavigationDuringScan {
+            keepsNavigationDuringScan = false
+            return
+        }
         // Keep the partially refreshed snapshot available for browsing.
         guard !isShowingCachedData else { return }
         root = nil

@@ -208,7 +208,7 @@ struct ContentView: View {
 
                 Button {
                     detailPath = nil
-                    explorer.scan(useCache: false)
+                    explorer.scan(useCache: false, keepNavigation: true)
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
@@ -287,9 +287,10 @@ struct ContentView: View {
             ruleGroups = ScanRuleStore.groups
             selectedRuleID = ScanRuleStore.selectedGroupID
             if note.userInfo?["includeSensitive"] as? Bool == true {
-                explorer.scan(policy: ScanPolicy.current.includingSensitive(), useCache: false)
+                explorer.scan(policy: ScanPolicy.current.includingSensitive(),
+                              useCache: false, keepNavigation: true)
             } else {
-                explorer.scan(useCache: false)
+                explorer.scan(useCache: false, keepNavigation: true)
             }
         }
         .alert(
