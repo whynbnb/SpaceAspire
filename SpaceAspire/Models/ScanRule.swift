@@ -370,7 +370,7 @@ struct ScanRuleEvaluator: Sendable {
             return
         }
         guard node.isDirectory else { return }
-        for child in node.children {
+        node.forEachChild { child in
             collectTopLevelMatches(child, group: group, into: &matched)
         }
     }

@@ -84,7 +84,7 @@ enum ScanCache {
                 }
             }
         }
-        guard let node = decodeNode(&reader, path: path, isRoot: true) else { return nil }
+        guard let node = decodeTree(&reader, rootPath: path) else { return nil }
 
         let createdAt = Date(timeIntervalSinceReferenceDate: Double(bitPattern: timeBits))
         let expired = lifetime > 0 && Date().timeIntervalSince(createdAt) > lifetime
@@ -210,16 +210,23 @@ enum ScanCache {
         writer.varint(UInt64(bitPattern: node.size))
         writer.varint(UInt64(node.fileCount))
         writer.varint(UInt64(bitPattern: node.hiddenBytes))
-        writer.varint(UInt64(node.children.count))
-        for child in node.children {
+        writer.varint(UInt64(node.childCount))
+        node.forEachChild { child in
             encode(child, into: &writer)
         }
     }
 
+    private static func decodeTree(_ reader: inout ByteReader, rootPath: String) -> DiskNode? {
+        let store = NodeStore(rootPath: rootPath)
+        guard let root = decodeNode(&reader, parent: -1, store: store) else { return nil }
+        store.compact()
+        return root
+    }
+
     private static func decodeNode(
         _ reader: inout ByteReader,
-        path: String,
-        isRoot: Bool
+        parent: Int32,
+        store: NodeStore
     ) -> DiskNode? {
         guard let flags = reader.u8(),
               let name = reader.string() else { return nil }
@@ -238,33 +245,18 @@ enum ScanCache {
               let childCount = reader.varint() else { return nil }
 
         let isDirectory = flags & 1 != 0
-        // The snapshot already stores the type. Rebuild the path directly
-        // instead of allocating a URL for every restored node.
-        let nodePath: String
-        if isRoot {
-            nodePath = path
-        } else if path == "/" {
-            nodePath = "/" + name
-        } else {
-            nodePath = path + "/" + name
-        }
-        var children: [DiskNode] = []
+        let index = store.reserve(parent: parent)
+        var children: [Int32] = []
         children.reserveCapacity(Int(min(childCount, 16_384)))
         for _ in 0..<childCount {
-            guard let child = decodeNode(&reader, path: nodePath, isRoot: false) else { return nil }
-            children.append(child)
+            guard let child = decodeNode(&reader, parent: index, store: store) else { return nil }
+            children.append(child.index)
         }
-
-        return DiskNode(
-            path: nodePath,
-            name: name,
-            displayName: displayName ?? name,
-            isDirectory: isDirectory,
-            size: Int64(bitPattern: sizeBits),
-            fileCount: Int(fileCount),
-            children: children,
-            hiddenBytes: Int64(bitPattern: hiddenBits)
-        )
+        store.setChildren(index, children)
+        store.finish(index, name: name, displayName: displayName ?? name,
+                     isDirectory: isDirectory, size: Int64(bitPattern: sizeBits),
+                     fileCount: Int(fileCount), hiddenBytes: Int64(bitPattern: hiddenBits))
+        return DiskNode(store: store, index: index)
     }
 
     // MARK: - Storage

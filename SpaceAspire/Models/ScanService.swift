@@ -63,7 +63,7 @@ enum DiskScanner {
         var rootHasHardLinks = false
         for entry in entries {
             if Task.isCancelled { return nil }
-            let name = entry.lastPathComponent
+            let name = component(of: entry)
             if rootExcluded { continue }
             guard let values = try? entry.resourceValues(forKeys: shared.entryKeys) else {
                 shared.retryDirectory("")
@@ -101,10 +101,14 @@ enum DiskScanner {
                         // not occupy the executor that publishes refresh batches.
                         DispatchQueue.global(qos: .utility).async {
                             let cached = baselines[index]
+                            let builder = NodeStore(rootPath: absolutePath)
+                            let record = builder.reserve(parent: -1)
                             let node = scanDirectory(url: url, name: cached.name, path: cached.name,
                                                      absolutePath: absolutePath,
                                                      policy: policy, cached: cached, changes: rescanAll ? nil : changes,
-                                                     shared: shared, slot: index)
+                                                     shared: shared, slot: index,
+                                                     builder: builder, record: record)
+                            builder.compact()
                             continuation.resume(returning: .entry(index, node))
                         }
                     }
@@ -224,7 +228,7 @@ enum DiskScanner {
         for node in nodes {
             totalSize += node.size
             totalFiles += node.fileCount
-            if node.isDirectory || node.size >= fileNodeThreshold {
+            if node.isDirectory ? node.size > 0 : node.size >= fileNodeThreshold {
                 children.append(node)
             }
         }
@@ -343,7 +347,9 @@ enum DiskScanner {
         cached: DiskNode?,
         changes: ScanChanges?,
         shared: SharedState,
-        slot: Int
+        slot: Int,
+        builder: NodeStore,
+        record: Int32
     ) -> DiskNode? {
         if shared.isCancelled { return nil }
         // Foundation returns autoreleased URLs and resource values for every
@@ -352,7 +358,8 @@ enum DiskScanner {
         // hundreds of megabytes while a large folder is being scanned.
         return autoreleasepool {
             scanDirectoryBody(url: url, name: name, path: path, absolutePath: absolutePath,
-                              policy: policy, cached: cached, changes: changes, shared: shared, slot: slot)
+                              policy: policy, cached: cached, changes: changes, shared: shared, slot: slot,
+                              builder: builder, record: record)
         }
     }
 
@@ -365,13 +372,18 @@ enum DiskScanner {
         cached: DiskNode?,
         changes: ScanChanges?,
         shared: SharedState,
-        slot: Int
+        slot: Int,
+        builder: NodeStore,
+        record: Int32
     ) -> DiskNode? {
         guard let entries = try? FileManager.default.contentsOfDirectory(
             at: url, includingPropertiesForKeys: shared.entryKeyArray, options: []
         ) else {
             shared.retryDirectory(path)
-            return DiskNode(path: absolutePath, name: name, isDirectory: true, size: 0, fileCount: 0)
+            let displayName = DiskNode.finderName(for: absolutePath, fallback: name)
+            builder.finish(record, name: name, displayName: displayName, isDirectory: true,
+                           size: 0, fileCount: 0, hiddenBytes: 0)
+            return DiskNode(store: builder, index: record)
         }
         let changes = changes?.needsFullWalk(path) == true ? nil : changes
         let cachedDirectories = changes == nil ? [:] : cached?.children.reduce(into: [String: DiskNode]()) {
@@ -389,7 +401,7 @@ enum DiskScanner {
 
         for (index, entry) in entries.enumerated() {
             if index.isMultiple(of: 128), shared.isCancelled { return nil }
-            let childName = entry.lastPathComponent
+            let childName = component(of: entry)
             guard let values = try? entry.resourceValues(forKeys: shared.entryKeys) else {
                 shared.retryDirectory(path)
                 continue
@@ -405,16 +417,20 @@ enum DiskScanner {
                 if let changes, !changes.affects(childPath), let before {
                     child = before
                 } else {
+                    let childRecord = builder.reserve(parent: record)
                     child = scanDirectory(url: entry, name: childName, path: childPath,
                                           absolutePath: childAbsolutePath,
                                           policy: policy,
-                                          cached: before, changes: changes, shared: shared, slot: slot)
+                                          cached: before, changes: changes, shared: shared, slot: slot,
+                                          builder: builder, record: childRecord)
                 }
                 guard let child else { continue }
-                children.append(child)
                 totalFiles += child.fileCount
                 totalSize += child.size
                 childBytes += child.size
+                // A directory with no allocated bytes never contributes a
+                // tile. Keeping its record would only reserve memory.
+                if child.size > 0 { children.append(child) }
             } else {
                 if !hasHardLinks { hasHardLinks = shared.shouldRecheck(values) }
                 let size = Int64(values.totalFileAllocatedSize ?? 0)
@@ -423,8 +439,11 @@ enum DiskScanner {
                 pendingFiles += 1
                 pendingBytes += size
                 if size >= fileNodeThreshold {
-                    children.append(DiskNode(path: joining(absolutePath, childName), name: childName,
-                                             isDirectory: false, size: size, fileCount: 1))
+                    let fileRecord = builder.reserve(parent: record)
+                    let displayName = DiskNode.finderName(for: joining(absolutePath, childName), fallback: childName)
+                    builder.finish(fileRecord, name: childName, displayName: displayName, isDirectory: false,
+                                   size: size, fileCount: 1, hiddenBytes: 0)
+                    children.append(DiskNode(store: builder, index: fileRecord))
                     childBytes += size
                 }
                 if pendingFiles == 128 {
@@ -440,17 +459,30 @@ enum DiskScanner {
             if lhs.size == rhs.size { return lhs.name < rhs.name }
             return lhs.size > rhs.size
         }
-        return DiskNode(path: absolutePath, name: name, isDirectory: true, size: totalSize, fileCount: totalFiles,
-                        children: children, hiddenBytes: max(0, totalSize - childBytes))
+        builder.setChildren(record, children.map { builder.childRef(for: $0) })
+        let displayName = DiskNode.finderName(for: absolutePath, fallback: name)
+        builder.finish(record, name: name, displayName: displayName, isDirectory: true,
+                       size: totalSize, fileCount: totalFiles, hiddenBytes: max(0, totalSize - childBytes))
+        return DiskNode(store: builder, index: record)
     }
 
     private static func joining(_ parent: String, _ name: String) -> String {
         parent == "/" ? "/" + name : parent + "/" + name
     }
 
+    /// Returns a native Swift string for the last path component. Asking URL
+    /// for `lastPathComponent` keeps an `NSPathStore2` bridge object alive in
+    /// every stored node; slicing the path avoids those hundreds of thousands
+    /// of small Foundation objects.
+    private static func component(of url: URL) -> String {
+        let path = url.path
+        guard let separator = path.lastIndex(of: "/") else { return path }
+        return String(path[path.index(after: separator)...])
+    }
+
     private static func displayName(for url: URL) -> String {
         if url.path == "/" { return "Macintosh HD" }
-        let last = url.lastPathComponent
+        let last = component(of: url)
         return last.isEmpty ? url.path : last
     }
 }
