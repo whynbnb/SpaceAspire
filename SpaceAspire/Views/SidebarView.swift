@@ -30,19 +30,29 @@ struct SidebarView: View {
             get: { currentSelection },
             set: { value in
                 guard let value else { return }
-                switch value {
-                case .scanLocation(let id):
-                    guard let location = QuickLocation.scanRoots.first(where: { $0.id == id }) else { return }
-                    onScan(location.url)
-                case .appDataLocation(let id):
-                    guard let location = QuickLocation.appData.first(where: { $0.id == id }) else { return }
-                    onSelectPath(location.url.path)
-                case .rule(let id):
-                    guard let group = ruleGroups.first(where: { $0.id == id }) else { return }
-                    onSelectRule(group)
+                // List selection is reconciled as part of a view update.
+                // Starting a scan (and resetting its progress) synchronously
+                // from here publishes changes during that update, which
+                // SwiftUI reports as undefined behavior.
+                Task { @MainActor in
+                    perform(value)
                 }
             }
         )
+    }
+
+    private func perform(_ value: SidebarSelection) {
+        switch value {
+        case .scanLocation(let id):
+            guard let location = QuickLocation.scanRoots.first(where: { $0.id == id }) else { return }
+            onScan(location.url)
+        case .appDataLocation(let id):
+            guard let location = QuickLocation.appData.first(where: { $0.id == id }) else { return }
+            onSelectPath(location.url.path)
+        case .rule(let id):
+            guard let group = ruleGroups.first(where: { $0.id == id }) else { return }
+            onSelectRule(group)
+        }
     }
 
     private var currentSelection: SidebarSelection? {

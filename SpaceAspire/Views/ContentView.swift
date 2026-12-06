@@ -314,12 +314,15 @@ struct ContentView: View {
         }
         .background(WindowFrameAccessor())
         .task {
-            if explorer.root == nil && !explorer.isScanning {
-                if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
-                    explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: false)
-                } else {
-                    explorer.scan()
-                }
+            guard explorer.root == nil, !explorer.isScanning else { return }
+            // Let the initial view transaction finish before publishing scan
+            // progress from the model.
+            await Task.yield()
+            guard explorer.root == nil, !explorer.isScanning else { return }
+            if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
+                explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: false)
+            } else {
+                explorer.scan()
             }
         }
         .onDisappear {

@@ -8,6 +8,7 @@ final class ScanProgressStore: ObservableObject {
     @Published private(set) var bytes: Int64 = 0
 
     func reset() {
+        guard files != 0 || bytes != 0 else { return }
         files = 0
         bytes = 0
     }
