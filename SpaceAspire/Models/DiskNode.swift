@@ -61,12 +61,14 @@ struct DiskNode: Identifiable, Hashable, Sendable, Codable {
     @MainActor
     var sizeString: String { size.fileSizeString }
 
-    /// Finder-localized name for app bundles and other localized packages.
-    /// Falls back to the filesystem name for ordinary files and folders.
+    /// Finder-localized name for user-facing packages. Frameworks and plugins
+    /// are intentionally excluded: they are numerous inside app bundles and
+    /// are not usually shown with a localized display name, so querying each
+    /// one during a full-disk scan is wasted filesystem work.
     private static func finderName(for url: URL, fallback: String) -> String {
         let path = url.path
         let ext = (url.pathExtension as NSString).lowercased
-        let isBundle = ["app", "bundle", "framework", "plugin", "prefPane", "qlgenerator"].contains(ext)
+        let isBundle = ["app", "bundle", "prefPane", "qlgenerator"].contains(ext)
         guard isBundle else { return fallback }
         let localized = FileManager.default.displayName(atPath: path)
         return localized.isEmpty ? fallback : localized
