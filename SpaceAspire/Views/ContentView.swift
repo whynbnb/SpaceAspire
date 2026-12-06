@@ -63,6 +63,20 @@ struct ContentView: View {
         selectedRuleGroup?.display.useSystemPreview ?? useSystemPreview
     }
 
+    private var canGoBack: Bool {
+        if let missing = explorer.unavailablePath {
+            return parentPath(of: missing) != nil
+        }
+        return !explorer.stack.isEmpty
+    }
+
+    private func parentPath(of path: String) -> String? {
+        let canonical = PathUtils.canonical(path)
+        guard canonical != "/" else { return nil }
+        let parent = (canonical as NSString).deletingLastPathComponent
+        return parent.isEmpty ? "/" : parent
+    }
+
     private var mainPane: some View {
         VStack(spacing: 0) {
             BreadcrumbBar(
@@ -74,6 +88,16 @@ struct ContentView: View {
                 ignoredDisplay: $showIgnoredFolders,
                 hideTopFive: $hideTopFive
             ) { index in
+                let nodes = explorer.breadcrumb
+                guard index >= 0, index < nodes.count else { return }
+                var isDirectory: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: nodes[index].path,
+                                                     isDirectory: &isDirectory) else {
+                    // The folder was deleted after it was scanned. Offer the
+                    // missing-path view so its parent can still be opened.
+                    select(path: nodes[index].path)
+                    return
+                }
                 explorer.jump(to: index)
                 detailPath = explorer.current?.path
             }
@@ -163,8 +187,10 @@ struct ContentView: View {
             GeometryReader { geo in
                 HStack(spacing: 0) {
                     if let missing = explorer.unavailablePath {
-                        MissingDirectoryView(path: missing)
-                            .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+                        MissingDirectoryView(path: missing) { path in
+                            select(path: path)
+                        }
+                        .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         mainPane
                             .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
@@ -204,12 +230,18 @@ struct ContentView: View {
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button {
-                    explorer.goUp()
-                    detailPath = explorer.current?.path
+                    if let missing = explorer.unavailablePath {
+                        if let parent = parentPath(of: missing) {
+                            select(path: parent)
+                        }
+                    } else {
+                        explorer.goUp()
+                        detailPath = explorer.current?.path
+                    }
                 } label: {
                     Image(systemName: "chevron.left")
                 }
-                .disabled(explorer.stack.isEmpty)
+                .disabled(!canGoBack)
                 .keyboardShortcut("[", modifiers: .command)
                 .help(L("返回上一层 (⌘[)", "Go back (⌘[)"))
 

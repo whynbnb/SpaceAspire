@@ -86,33 +86,122 @@ struct BreadcrumbBar: View {
 }
 
 /// Shown in the main pane when a sidebar location no longer exists. It
-/// replaces the treemap entirely so the previous location cannot linger.
+/// replaces the treemap entirely so the previous location cannot linger, but
+/// still offers a breadcrumb so an existing parent can be opened.
 struct MissingDirectoryView: View {
     let path: String
+    let onSelect: (String) -> Void
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 32, weight: .light))
-                .foregroundStyle(.orange)
-            Text(L("目录不存在", "Folder Not Found"))
-                .font(.headline)
-            Text(PathUtils.abbreviated(path))
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-                .truncationMode(.middle)
-                .multilineTextAlignment(.center)
-            Text(L("该目录可能已被删除或尚未创建。",
-                   "This folder may have been deleted or not created yet."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+        VStack(spacing: 0) {
+            MissingPathBar(path: path, onSelect: onSelect)
+
+            Divider()
+
+            VStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 32, weight: .light))
+                    .foregroundStyle(.orange)
+                Text(L("目录不存在", "Folder Not Found"))
+                    .font(.headline)
+                Text(PathUtils.abbreviated(path))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .multilineTextAlignment(.center)
+                Text(L("该目录可能已被删除或尚未创建。",
+                       "This folder may have been deleted or not created yet."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(nsColor: .underPageBackgroundColor))
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .underPageBackgroundColor))
+    }
+}
+
+private struct MissingPathBar: View {
+    let path: String
+    let onSelect: (String) -> Void
+
+    private struct Component {
+        let title: String
+        let path: String
+    }
+
+    private var components: [Component] {
+        let canonical = PathUtils.canonical(path)
+        guard canonical != "/" else {
+            return [Component(title: "/", path: "/")]
+        }
+
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+        let underHome = canonical == home || canonical.hasPrefix(home + "/")
+
+        var names: [String] = []
+        var url = URL(fileURLWithPath: canonical)
+        let stopPath = underHome ? home : "/"
+        while url.path != stopPath, url.path != "/" {
+            names.append(url.lastPathComponent)
+            url.deleteLastPathComponent()
+        }
+
+        var result: [Component]
+        var current: String
+        if underHome {
+            result = [Component(title: "~", path: home)]
+            current = home
+        } else {
+            result = [Component(title: "/", path: "/")]
+            current = ""
+        }
+
+        for name in names.reversed() {
+            current += "/" + name
+            let title: String
+            if current == canonical {
+                title = PathUtils.displayName(for: current)
+            } else {
+                title = name
+            }
+            result.append(Component(title: title, path: current))
+        }
+        return result
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 3) {
+                ForEach(Array(components.enumerated()), id: \.offset) { index, component in
+                    if index > 0 {
+                        Image(systemName: "chevron.compact.right")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.tertiary)
+                    }
+                    Button {
+                        onSelect(component.path)
+                    } label: {
+                        Text(component.title)
+                            .font(.system(size: 12,
+                                          weight: index == components.count - 1 ? .semibold : .regular))
+                            .foregroundStyle(index == components.count - 1
+                                             ? Color.orange : Color.secondary)
+                            .lineLimit(1)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(component.path)
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(minHeight: 30, maxHeight: 30)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
