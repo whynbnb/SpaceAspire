@@ -129,7 +129,7 @@ struct StatusBarView: View {
                     .foregroundStyle(.tertiary)
             }
 
-            Text(PathUtils.abbreviated(explorer.current?.url.path ?? explorer.scanRoot.path))
+            Text(PathUtils.abbreviated(explorer.current?.path ?? explorer.scanRoot.path))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .foregroundStyle(.secondary)

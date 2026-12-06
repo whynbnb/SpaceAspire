@@ -128,7 +128,7 @@ struct SidebarView: View {
 
     private func isCurrentPath(_ location: QuickLocation) -> Bool {
         guard let current = explorer.current else { return false }
-        return PathUtils.canonical(current.url.path) == PathUtils.canonical(location.url.path)
+        return PathUtils.canonical(current.path) == PathUtils.canonical(location.url.path)
     }
 
     private func refreshExistingPaths() {

@@ -562,7 +562,7 @@ struct TreemapView: View {
     /// folder contains marked items somewhere inside it.
     @ViewBuilder
     private func markBadge(for node: DiskNode) -> some View {
-        if let mark = notes.mark(for: node.url.path) {
+        if let mark = notes.mark(for: node.path) {
             Circle()
                 .fill(mark.tag.color)
                 .frame(width: 8, height: 8)
@@ -570,7 +570,7 @@ struct TreemapView: View {
                     Circle().stroke(Color.black.opacity(0.42), lineWidth: 0.8)
                 }
                 .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
-        } else if node.isDirectory, let mark = notes.descendantMark(for: node.url.path) {
+        } else if node.isDirectory, let mark = notes.descendantMark(for: node.path) {
             Circle()
                 .fill(Color.black.opacity(0.26))
                 .frame(width: 8, height: 8)
@@ -662,7 +662,7 @@ struct TreemapView: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
             }
-            Text(PathUtils.abbreviated(node.url.path))
+            Text(PathUtils.abbreviated(node.path))
                 .font(.system(size: 11))
                 .foregroundStyle(Color.secondary.opacity(0.95))
                 .lineLimit(2)
@@ -719,7 +719,7 @@ struct TreemapView: View {
 
     @ViewBuilder
     private func markInfo(for node: DiskNode) -> some View {
-        if let mark = notes.mark(for: node.url.path) {
+        if let mark = notes.mark(for: node.path) {
             Divider()
                 .padding(.vertical, 2)
             HStack(spacing: 6) {
@@ -738,7 +738,7 @@ struct TreemapView: View {
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
-        } else if node.isDirectory, let mark = notes.descendantMark(for: node.url.path) {
+        } else if node.isDirectory, let mark = notes.descendantMark(for: node.path) {
             Divider()
                 .padding(.vertical, 2)
             HStack(spacing: 6) {
@@ -748,7 +748,7 @@ struct TreemapView: View {
                     .overlay {
                         Circle().stroke(mark.tag.color, lineWidth: 1.5)
                     }
-                let count = notes.descendantMarkCount(for: node.url.path)
+                let count = notes.descendantMarkCount(for: node.path)
                 Text(count > 1
                      ? L("内含 \(count) 项标记 · \(mark.displayName)", "\(count) marks inside · \(mark.displayName)")
                      : L("内含标记 · \(mark.displayName)", "Contains a mark · \(mark.displayName)"))

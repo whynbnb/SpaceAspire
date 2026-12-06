@@ -355,7 +355,7 @@ struct ScanRuleEvaluator: Sendable {
             return lhs.size > rhs.size
         }
         return DiskNode(
-            url: root.url,
+            path: root.path,
             name: group.displayName,
             isDirectory: true,
             size: totalSize,

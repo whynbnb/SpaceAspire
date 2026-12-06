@@ -73,7 +73,7 @@ enum DiskScanner {
             let isDirectory = values.isDirectory == true
             if !isDirectory, shared.shouldRecheck(values) { rootHasHardLinks = true }
             let size = isDirectory ? 0 : Int64(values.totalFileAllocatedSize ?? 0)
-            slots.append(DiskNode(url: entry, name: name, isDirectory: isDirectory, size: size,
+            slots.append(DiskNode(path: entry.path, name: name, isDirectory: isDirectory, size: size,
                                   fileCount: isDirectory ? 0 : 1))
         }
         if rootHasHardLinks { shared.recordHardLinks(in: "") }
@@ -157,7 +157,7 @@ enum DiskScanner {
                                 // A running total can prove growth, but not a decrease yet.
                                 guard let size = running[index], size > baseline.size else { return baseline }
                                 return DiskNode(
-                                    url: baseline.url,
+                                    path: baseline.path,
                                     name: baseline.name,
                                     displayName: baseline.displayName,
                                     isDirectory: true,
@@ -233,7 +233,7 @@ enum DiskScanner {
 
         let childBytes = children.reduce(Int64(0)) { $0 + $1.size }
         return DiskNode(
-            url: url,
+            path: url.path,
             name: name,
             isDirectory: true,
             size: totalSize,
@@ -342,7 +342,7 @@ enum DiskScanner {
             at: url, includingPropertiesForKeys: Array(shared.entryKeys), options: []
         ) else {
             shared.retryDirectory(path)
-            return DiskNode(url: url, name: name, isDirectory: true, size: 0, fileCount: 0)
+            return DiskNode(path: url.path, name: name, isDirectory: true, size: 0, fileCount: 0)
         }
         let changes = changes?.needsFullWalk(path) == true ? nil : changes
         let cachedDirectories = changes == nil ? [:] : cached?.children.reduce(into: [String: DiskNode]()) {
@@ -391,7 +391,7 @@ enum DiskScanner {
                 pendingFiles += 1
                 pendingBytes += size
                 if size >= fileNodeThreshold {
-                    children.append(DiskNode(url: entry, name: childName, isDirectory: false, size: size, fileCount: 1))
+                    children.append(DiskNode(path: entry.path, name: childName, isDirectory: false, size: size, fileCount: 1))
                     childBytes += size
                 }
                 if pendingFiles == 128 {
@@ -407,7 +407,7 @@ enum DiskScanner {
             if lhs.size == rhs.size { return lhs.name < rhs.name }
             return lhs.size > rhs.size
         }
-        return DiskNode(url: url, name: name, isDirectory: true, size: totalSize, fileCount: totalFiles,
+        return DiskNode(path: url.path, name: name, isDirectory: true, size: totalSize, fileCount: totalFiles,
                         children: children, hiddenBytes: max(0, totalSize - childBytes))
     }
 

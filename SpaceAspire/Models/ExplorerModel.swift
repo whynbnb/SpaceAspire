@@ -257,7 +257,7 @@ final class ExplorerModel: ObservableObject {
         in node: DiskNode,
         trail: [DiskNode]
     ) -> (node: DiskNode, trail: [DiskNode])? {
-        if PathUtils.canonical(node.url.path) == path {
+        if node.path == path {
             return (node, trail)
         }
         guard node.isDirectory else { return nil }

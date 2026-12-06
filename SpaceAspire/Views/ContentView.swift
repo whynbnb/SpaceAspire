@@ -36,7 +36,7 @@ struct ContentView: View {
     }
 
     private var effectivePath: String? {
-        detailPath ?? explorer.current?.url.path
+        detailPath ?? explorer.current?.path
     }
 
     /// The group currently selected in the sidebar, if any.
@@ -72,7 +72,7 @@ struct ContentView: View {
                 ignoredDisplay: $showIgnoredFolders
             ) { index in
                 explorer.jump(to: index)
-                detailPath = explorer.current?.url.path
+                detailPath = explorer.current?.path
             }
             .frame(maxWidth: .infinity)
 
@@ -89,7 +89,7 @@ struct ContentView: View {
                 ignores: ignoredFolders,
                 notes: notes,
                 onSelect: { node in
-                    detailPath = node.url.path
+                    detailPath = node.path
                     explorer.select(node)
                 },
                 onDrill: { node in
@@ -100,7 +100,7 @@ struct ContentView: View {
                 },
                 onCopyPath: { node in
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(node.url.path, forType: .string)
+                    NSPasteboard.general.setString(node.path, forType: .string)
                 },
                 onScanHere: { node in
                     clearRuleSelection()
@@ -198,7 +198,7 @@ struct ContentView: View {
             ToolbarItemGroup(placement: .navigation) {
                 Button {
                     explorer.goUp()
-                    detailPath = explorer.current?.url.path
+                    detailPath = explorer.current?.path
                 } label: {
                     Image(systemName: "chevron.left")
                 }

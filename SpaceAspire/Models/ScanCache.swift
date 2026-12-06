@@ -84,7 +84,7 @@ enum ScanCache {
                 }
             }
         }
-        guard let node = decodeNode(&reader, url: root.standardizedFileURL, isRoot: true) else { return nil }
+        guard let node = decodeNode(&reader, path: root.standardizedFileURL.path, isRoot: true) else { return nil }
 
         let createdAt = Date(timeIntervalSinceReferenceDate: Double(bitPattern: timeBits))
         let expired = lifetime > 0 && Date().timeIntervalSince(createdAt) > lifetime
@@ -218,7 +218,7 @@ enum ScanCache {
 
     private static func decodeNode(
         _ reader: inout ByteReader,
-        url: URL,
+        path: String,
         isRoot: Bool
     ) -> DiskNode? {
         guard let flags = reader.u8(),
@@ -238,18 +238,25 @@ enum ScanCache {
               let childCount = reader.varint() else { return nil }
 
         let isDirectory = flags & 1 != 0
-        // The snapshot already stores the type. Avoid probing the filesystem
-        // for every path just to decide whether its URL needs a trailing slash.
-        let nodeURL = isRoot ? url : url.appendingPathComponent(name, isDirectory: isDirectory)
+        // The snapshot already stores the type. Rebuild the path directly
+        // instead of allocating a URL for every restored node.
+        let nodePath: String
+        if isRoot {
+            nodePath = path
+        } else if path == "/" {
+            nodePath = "/" + name
+        } else {
+            nodePath = path + "/" + name
+        }
         var children: [DiskNode] = []
         children.reserveCapacity(Int(min(childCount, 16_384)))
         for _ in 0..<childCount {
-            guard let child = decodeNode(&reader, url: nodeURL, isRoot: false) else { return nil }
+            guard let child = decodeNode(&reader, path: nodePath, isRoot: false) else { return nil }
             children.append(child)
         }
 
         return DiskNode(
-            url: nodeURL,
+            path: nodePath,
             name: name,
             displayName: displayName ?? name,
             isDirectory: isDirectory,
