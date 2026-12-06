@@ -275,6 +275,18 @@ enum TreemapLayout {
 }
 
 @MainActor
+private final class SizeTextCache {
+    private var values: [Int64: String] = [:]
+
+    func text(for size: Int64) -> String {
+        if let value = values[size] { return value }
+        let value = size.fileSizeString
+        values[size] = value
+        return value
+    }
+}
+
+@MainActor
 private final class TreemapLayoutCache {
     private struct Key: Equatable {
         let revision: Int
@@ -339,6 +351,7 @@ struct TreemapView: View {
 
     @State private var hoveredID: String?
     @State private var layoutCache = TreemapLayoutCache()
+    @State private var sizeCache = SizeTextCache()
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
     var body: some View {
@@ -486,7 +499,7 @@ struct TreemapView: View {
                         .foregroundColor(.white)
                         .lineLimit(1)
                     if hasSubtitle {
-                        Text(tile.node.sizeString)
+                        Text(sizeCache.text(for: tile.node.size))
                             .font(.system(size: 9, weight: .regular))
                             .foregroundColor(.white.opacity(0.85))
                             .lineLimit(1)
@@ -542,7 +555,7 @@ struct TreemapView: View {
                 Spacer(minLength: 3)
             }
             if showsSize {
-                Text(tile.node.sizeString)
+                Text(sizeCache.text(for: tile.node.size))
                     .font(.system(size: 9, weight: .regular))
                     .foregroundColor(.white.opacity(0.78))
                     .lineLimit(1)
@@ -676,7 +689,7 @@ struct TreemapView: View {
                     .truncationMode(.middle)
             }
             HStack(spacing: 12) {
-                Label(node.sizeString, systemImage: "internaldrive")
+                Label(sizeCache.text(for: node.size), systemImage: "internaldrive")
                 if node.isDirectory {
                     Label("\(node.children.count) \(L("项", "items"))", systemImage: "folder")
                 } else {
