@@ -280,6 +280,7 @@ struct ContentView: View {
         }
         .onDisappear {
             explorer.cancelScan()
+            quickLook.detach()
         }
         .onReceive(NotificationCenter.default.publisher(for: .spaceAspireRescanRequested)) { note in
             ruleGroups = ScanRuleStore.groups

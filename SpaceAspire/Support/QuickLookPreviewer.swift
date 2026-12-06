@@ -28,6 +28,20 @@ final class QuickLookPreviewer: NSObject, QLPreviewPanelDataSource, QLPreviewPan
         }
     }
 
+    /// QLPreviewPanel keeps unowned dataSource/delegate pointers. Clear them
+    /// when the owning window goes away so the shared panel cannot message a
+    /// deallocated previewer.
+    func detach() {
+        urls = []
+        guard let panel = QLPreviewPanel.shared() else { return }
+        if panel.dataSource === self {
+            panel.dataSource = nil
+        }
+        if panel.delegate === self {
+            panel.delegate = nil
+        }
+    }
+
     // MARK: - QLPreviewPanelDataSource
 
     nonisolated func numberOfPreviewItems(in panel: QLPreviewPanel) -> Int {
