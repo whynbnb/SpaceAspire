@@ -18,6 +18,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.appDataSectionKey) private var showAppDataSection = true
     @AppStorage(AppSettings.customGroupsSectionKey) private var showCustomGroupsSection = true
     @AppStorage(AppSettings.hiddenAppDataKey) private var hiddenAppDataIDs = ""
+    @AppStorage(AppSettings.confirmTrashKey) private var confirmTrash = true
     @ObservedObject private var pinnedDirectories = PinnedDirectoryStore.shared
 
     @State private var tab: SettingsTab = .general
@@ -209,6 +210,14 @@ struct SettingsView: View {
             .labelsHidden()
 
             Text(L("跟随系统会随 macOS 自动切换浅色或深色。", "System follows the macOS light or dark appearance automatically."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+
+        Section(L("删除", "Deletion")) {
+            Toggle(L("移到废纸篓前确认", "Confirm before moving to Trash"), isOn: $confirmTrash)
+            Text(L("默认开启。关闭后，“移到废纸篓”会立即执行。永久删除始终需要二次确认，不受此选项影响。",
+                   "On by default. When off, Move to Trash happens immediately. Permanent deletion always requires confirmation and is not affected by this setting."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

@@ -24,6 +24,7 @@ struct MarkDetailView: View {
     @State private var confirmPermanentDelete = false
     @State private var deleteError: String?
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
+    @AppStorage(AppSettings.confirmTrashKey) private var confirmTrash = true
 
     private struct PathInfo {
         let exists: Bool
@@ -496,9 +497,14 @@ struct MarkDetailView: View {
     private func deleteButton(_ path: String) -> some View {
         if info.exists {
             Button(role: .destructive) {
-                confirmDelete = true
+                if confirmTrash {
+                    confirmDelete = true
+                } else {
+                    delete(path: path)
+                }
             } label: {
-                Label(L("移到废纸篓…", "Move to Trash…"), systemImage: "trash")
+                Label(confirmTrash ? L("移到废纸篓…", "Move to Trash…") : L("移到废纸篓", "Move to Trash"),
+                      systemImage: "trash")
             }
             .buttonStyle(.bordered)
             .tint(.red)

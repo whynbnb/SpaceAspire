@@ -417,6 +417,7 @@ struct TreemapView: View {
     @State private var layoutCache = TreemapLayoutCache()
     @State private var sizeCache = SizeTextCache()
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
+    @AppStorage(AppSettings.confirmTrashKey) private var confirmTrash = true
 
     var body: some View {
         GeometryReader { geo in
@@ -842,9 +843,14 @@ struct TreemapView: View {
 
         Divider()
         Button(role: .destructive) {
-            trashTarget = node
+            if confirmTrash {
+                trashTarget = node
+            } else {
+                moveToTrash(node)
+            }
         } label: {
-            Label(L("移到废纸篓…", "Move to Trash…"), systemImage: "trash")
+            Label(confirmTrash ? L("移到废纸篓…", "Move to Trash…") : L("移到废纸篓", "Move to Trash"),
+                  systemImage: "trash")
         }
 
         Button(role: .destructive) {

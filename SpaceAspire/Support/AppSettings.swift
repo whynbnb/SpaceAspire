@@ -61,6 +61,7 @@ enum AppSettings {
     static let appDataSectionKey = "showAppDataSection"
     static let customGroupsSectionKey = "showCustomGroupsSection"
     static let hiddenAppDataKey = "hiddenAppDataLocationIDs"
+    static let confirmTrashKey = "confirmBeforeTrash"
 
     /// Animations are on by default and can be disabled for users who prefer
     /// instant updates or are sensitive to motion.
