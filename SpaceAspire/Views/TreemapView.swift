@@ -408,6 +408,8 @@ struct TreemapView: View {
     @State private var hoveredID: String?
     @State private var hoverPoint: CGPoint = .zero
     @State private var contextNode: DiskNode?
+    @State private var lastTapID: String?
+    @State private var lastTapTime: TimeInterval = 0
     @State private var layoutCache = TreemapLayoutCache()
     @State private var sizeCache = SizeTextCache()
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
@@ -459,15 +461,7 @@ struct TreemapView: View {
                     .gesture(
                         SpatialTapGesture()
                             .onEnded { value in
-                                if let tile = tiles.last(where: { $0.rect.contains(value.location) }) {
-                                    guard tile.aggregateBytes == nil else { return }
-                                    onSelect(tile.node)
-                                    if tile.node.isDirectory {
-                                        onDrill(tile.node)
-                                    }
-                                } else if let node {
-                                    onSelect(node)
-                                }
+                                handleTap(at: value.location, tiles: tiles, currentNode: node)
                             }
                     )
             }
@@ -486,6 +480,39 @@ struct TreemapView: View {
                 }
             }
             .clipped()
+        }
+    }
+
+    /// A single click only selects a tile so its details can be inspected.
+    /// Entering a folder (or opening a file) requires a second click within
+    /// the system double-click interval.
+    private func handleTap(at location: CGPoint, tiles: [TreemapTile], currentNode: DiskNode?) {
+        guard let tile = tiles.last(where: { $0.rect.contains(location) }) else {
+            lastTapID = nil
+            if let currentNode {
+                onSelect(currentNode)
+            }
+            return
+        }
+        guard tile.aggregateBytes == nil else { return }
+
+        let now = ProcessInfo.processInfo.systemUptime
+        let isSecondTap = lastTapID == tile.id
+            && now - lastTapTime <= NSEvent.doubleClickInterval
+
+        onSelect(tile.node)
+
+        if isSecondTap {
+            lastTapID = nil
+            lastTapTime = 0
+            if tile.node.isDirectory {
+                onDrill(tile.node)
+            } else {
+                NSWorkspace.shared.open(tile.node.url)
+            }
+        } else {
+            lastTapID = tile.id
+            lastTapTime = now
         }
     }
 
@@ -860,8 +887,10 @@ struct TreemapView: View {
             }
 
             Text(node.isDirectory
-                 ? L("点击进入并平铺 · 右键更多操作", "Click to open and tile · Right-click for more")
-                 : L("点击查看 · 右键更多操作", "Click to view · Right-click for more"))
+                 ? L("单击查看信息 · 双击进入并平铺 · 右键更多操作",
+                     "Click to view · Double-click to open and tile · Right-click for more")
+                 : L("单击查看信息 · 双击打开 · 右键更多操作",
+                     "Click to view · Double-click to open · Right-click for more"))
                 .font(.system(size: 10))
                 .foregroundStyle(Color.secondary.opacity(0.8))
         }

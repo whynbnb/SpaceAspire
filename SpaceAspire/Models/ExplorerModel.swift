@@ -299,12 +299,44 @@ final class ExplorerModel: ObservableObject {
     func navigateIfAvailable(path: String) -> Bool {
         guard let root else { return false }
         let key = PathUtils.canonical(path)
+
+        // Drilling from the treemap almost always targets a descendant of the
+        // current folder. Walk down from here instead of searching the entire
+        // tree so a double-click stays fast even for very large scans.
+        if let start = current,
+           let trail = Self.trail(from: start, to: key) {
+            unavailablePath = nil
+            stack.append(contentsOf: trail.dropFirst())
+            selectedNode = trail.last
+            return true
+        }
+
         var trail: [DiskNode] = []
         guard let hit = Self.find(path: key, in: root, trail: &trail) else { return false }
         unavailablePath = nil
         stack = trail
         selectedNode = hit
         return true
+    }
+
+    /// Returns the path of nodes from `start` down to `path` when the target is
+    /// at or below the starting node. Uses child lookup per path component, so
+    /// its cost depends on depth and sibling counts rather than total nodes.
+    private static func trail(from start: DiskNode, to path: String) -> [DiskNode]? {
+        let startPath = PathUtils.canonical(start.path)
+        let target = PathUtils.canonical(path)
+        if target == startPath { return [start] }
+        guard target.hasPrefix(startPath + "/") else { return nil }
+        var cursor = start
+        var trail: [DiskNode] = [start]
+        for component in target.dropFirst(startPath.count + 1).split(separator: "/") {
+            guard let next = cursor.children.first(where: { $0.name == component }) else {
+                return nil
+            }
+            trail.append(next)
+            cursor = next
+        }
+        return cursor.path == target ? trail : nil
     }
 
     private static func find(

@@ -42,6 +42,19 @@ struct ContentView: View {
         detailPath ?? explorer.current?.path
     }
 
+    /// The scanned node that matches the inspector's path, so the inspector can
+    /// show the scan's size and item counts without touching the disk.
+    private var effectiveNode: DiskNode? {
+        guard let path = effectivePath else { return explorer.current }
+        if let selected = explorer.selectedNode, selected.path == path {
+            return selected
+        }
+        if let current = explorer.current, current.path == path {
+            return current
+        }
+        return nil
+    }
+
     /// The group currently selected in the sidebar, if any.
     private var selectedRuleGroup: ScanRuleGroup? {
         guard let selectedRuleID else { return nil }
@@ -134,7 +147,10 @@ struct ContentView: View {
                     explorer.select(node)
                 },
                 onDrill: { node in
-                    explorer.open(node)
+                    if !explorer.navigateIfAvailable(path: node.path) {
+                        explorer.open(node)
+                    }
+                    detailPath = explorer.current?.path
                 },
                 onOpenInFinder: { node in
                     NSWorkspace.shared.activateFileViewerSelecting([node.url])
@@ -221,13 +237,40 @@ struct ContentView: View {
 
                         MarkDetailView(
                             path: effectivePath,
+                            node: effectiveNode,
+                            scanRootPath: explorer.scanRoot.path,
                             notes: notes,
+                            pinnedDirectories: pinnedDirectories,
                             onScanHere: { url in
                                 clearRuleSelection()
                                 detailPath = nil
                                 explorer.scan(url: url,
                                               policy: ScanPolicy.current.includingSelectedRoot(url),
                                               useCache: false)
+                            },
+                            onEnter: { path in
+                                if explorer.navigateIfAvailable(path: path) {
+                                    detailPath = explorer.current?.path
+                                }
+                            },
+                            onGoToRoot: {
+                                detailPath = nil
+                                if explorer.root != nil {
+                                    explorer.jump(to: 0)
+                                } else {
+                                    explorer.scan(policy: policyForCurrentRoot(),
+                                                  useCache: false)
+                                }
+                            },
+                            onDeleted: { deletedPath in
+                                detailPath = nil
+                                if PathUtils.canonical(deletedPath)
+                                    == PathUtils.canonical(explorer.scanRoot.path) {
+                                    explorer.showUnavailable(path: deletedPath)
+                                } else {
+                                    explorer.scan(policy: policyForCurrentRoot(),
+                                                  useCache: false, keepNavigation: true)
+                                }
                             }
                         )
                         .id(effectivePath ?? "empty")

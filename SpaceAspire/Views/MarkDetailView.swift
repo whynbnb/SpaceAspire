@@ -3,8 +3,14 @@ import SwiftUI
 
 struct MarkDetailView: View {
     let path: String?
+    let node: DiskNode?
+    let scanRootPath: String
     @ObservedObject var notes: NoteStore
+    @ObservedObject var pinnedDirectories: PinnedDirectoryStore
     let onScanHere: (URL) -> Void
+    let onEnter: (String) -> Void
+    let onGoToRoot: () -> Void
+    let onDeleted: (String) -> Void
 
     @State private var name: String
     @State private var noteText: String
@@ -14,6 +20,8 @@ struct MarkDetailView: View {
     @State private var showSaved = false
     @State private var showCopied = false
     @State private var confirmRemove = false
+    @State private var confirmDelete = false
+    @State private var deleteError: String?
     @AppStorage(AppSettings.languageKey) private var appLanguage = AppLanguage.system.rawValue
 
     private struct PathInfo {
@@ -47,10 +55,21 @@ struct MarkDetailView: View {
         }
     }
 
-    init(path: String?, notes: NoteStore, onScanHere: @escaping (URL) -> Void) {
+    init(path: String?, node: DiskNode?, scanRootPath: String, notes: NoteStore,
+         pinnedDirectories: PinnedDirectoryStore,
+         onScanHere: @escaping (URL) -> Void,
+         onEnter: @escaping (String) -> Void,
+         onGoToRoot: @escaping () -> Void,
+         onDeleted: @escaping (String) -> Void) {
         self.path = path
+        self.node = node
+        self.scanRootPath = scanRootPath
         self.notes = notes
+        self.pinnedDirectories = pinnedDirectories
         self.onScanHere = onScanHere
+        self.onEnter = onEnter
+        self.onGoToRoot = onGoToRoot
+        self.onDeleted = onDeleted
 
         let canonical = path.map { PathUtils.canonical($0) }
         let existing = canonical.flatMap { notes.mark(for: $0) }
@@ -95,6 +114,26 @@ struct MarkDetailView: View {
             Text(L("备注会一起删除，磁盘上的文件不受影响。",
                    "The note will also be deleted. Files on disk are not affected."))
         }
+        .confirmationDialog(L("移到废纸篓？", "Move to Trash?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(L("移到废纸篓", "Move to Trash"), role: .destructive) {
+                if let path {
+                    delete(path: path)
+                }
+            }
+            Button(L("取消", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("该项目会被移到废纸篓，随后重新扫描当前目录。",
+                   "The item will be moved to the Trash and the current folder rescanned."))
+        }
+        .alert(L("无法删除", "Unable to Delete"),
+               isPresented: Binding(
+                get: { deleteError != nil },
+                set: { if !$0 { deleteError = nil } }
+               )) {
+            Button(L("好", "OK")) { deleteError = nil }
+        } message: {
+            Text(deleteError ?? "")
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if let path {
                 info = PathInfo(path: path)
@@ -123,8 +162,8 @@ struct MarkDetailView: View {
                 .font(.system(size: 30, weight: .light))
             Text(L("选择一个目录", "Select a Folder"))
                 .font(.headline)
-            Text(L("点击面积图中的文件或文件夹，即可添加标记和备注。",
-                   "Click a file or folder in the treemap to add marks and notes."))
+            Text(L("单击面积图中的文件或文件夹，即可查看信息、添加标记和备注。双击可进入文件夹。",
+                   "Click a file or folder in the treemap to view details and add marks or notes. Double-click to open folders."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -151,6 +190,19 @@ struct MarkDetailView: View {
                     .lineLimit(3)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
+
+                if info.exists, let node {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(node.size.fileSizeString, systemImage: "internaldrive")
+                        if info.isDirectory {
+                            Text(L("\(node.visibleChildCount) 项 · \(node.fileCount) 个文件",
+                                   "\(node.visibleChildCount) items · \(node.fileCount) files"))
+                        }
+                    }
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 1)
+                }
             }
 
             Spacer(minLength: 0)
@@ -323,8 +375,27 @@ struct MarkDetailView: View {
         }
     }
 
+    private var isScanRoot: Bool {
+        guard let path else { return true }
+        return PathUtils.canonical(path) == PathUtils.canonical(scanRootPath)
+    }
+
     private func actions(path: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
+            if info.isDirectory || !isScanRoot {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        enterButton(path)
+                        rootButton
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        enterButton(path)
+                        rootButton
+                    }
+                }
+            }
+
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
                     revealButton(path)
@@ -334,6 +405,18 @@ struct MarkDetailView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     revealButton(path)
                     scanButton(path)
+                }
+            }
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    pinButton(path)
+                    deleteButton(path)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    pinButton(path)
+                    deleteButton(path)
                 }
             }
 
@@ -352,6 +435,61 @@ struct MarkDetailView: View {
         }
     }
 
+    @ViewBuilder
+    private func enterButton(_ path: String) -> some View {
+        if info.isDirectory, info.exists {
+            Button {
+                onEnter(path)
+            } label: {
+                Label(L("进入文件夹", "Open Folder"), systemImage: "arrow.right.circle")
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    @ViewBuilder
+    private var rootButton: some View {
+        if !isScanRoot {
+            Button {
+                onGoToRoot()
+            } label: {
+                Label(L("回到根目录", "Go to Root Folder"), systemImage: "arrow.up.to.line")
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    @ViewBuilder
+    private func pinButton(_ path: String) -> some View {
+        if info.isDirectory {
+            let pinned = pinnedDirectories.contains(path)
+            Button {
+                if pinned {
+                    pinnedDirectories.remove(path)
+                } else {
+                    pinnedDirectories.add(path)
+                }
+            } label: {
+                Label(pinned ? L("取消固定", "Unpin") : L("固定到侧边栏", "Pin to Sidebar"),
+                      systemImage: pinned ? "pin.slash" : "pin")
+            }
+            .buttonStyle(.bordered)
+            .disabled(!info.exists)
+        }
+    }
+
+    @ViewBuilder
+    private func deleteButton(_ path: String) -> some View {
+        if info.exists {
+            Button(role: .destructive) {
+                confirmDelete = true
+            } label: {
+                Label(L("移到废纸篓…", "Move to Trash…"), systemImage: "trash")
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
     private func revealButton(_ path: String) -> some View {
         Button {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
@@ -361,14 +499,28 @@ struct MarkDetailView: View {
         .buttonStyle(.bordered)
     }
 
+    @ViewBuilder
     private func scanButton(_ path: String) -> some View {
-        Button {
-            onScanHere(URL(fileURLWithPath: path, isDirectory: true))
-        } label: {
-            Label(L("扫描此目录", "Scan This Folder"), systemImage: "scope")
+        if info.isDirectory {
+            Button {
+                onScanHere(URL(fileURLWithPath: path, isDirectory: true))
+            } label: {
+                Label(L("扫描此目录", "Scan This Folder"), systemImage: "scope")
+            }
+            .buttonStyle(.bordered)
+            .disabled(!info.exists)
         }
-        .buttonStyle(.bordered)
-        .disabled(!info.exists)
+    }
+
+    private func delete(path: String) {
+        do {
+            try FileManager.default.trashItem(at: URL(fileURLWithPath: path),
+                                              resultingItemURL: nil)
+            info = PathInfo(path: path)
+            onDeleted(path)
+        } catch {
+            deleteError = error.localizedDescription
+        }
     }
 
     private func save(path: String) {
