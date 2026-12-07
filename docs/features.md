@@ -56,7 +56,7 @@ Every option can either inherit the app-wide value from **Settings → Display**
 
 - **Exclude protected folders** and **Skip sensitive paths** are enabled by default.
 - Exclusions are applied before reading any attributes, so protected media folders are never touched.
-- Protected folders include Desktop, Documents, Downloads, iCloud Drive, and external volumes.
+- Protected folders include Desktop, Documents, Downloads, iCloud Drive, and external volumes. Explicitly opening one of these roots scans that folder while keeping the remaining exclusions.
 - Music, Photos libraries, and Apple media containers are excluded by default to avoid repeated authorization prompts.
 - Sensitive paths include `/System`, `/private`, `/Library`, and similar system locations.
 - Sidebar locations stay selectable when a folder is missing; the main pane shows a Folder Not Found state and clears the previous tree. Its breadcrumb stays visible so an existing parent can be opened, and the back button also goes up one level.

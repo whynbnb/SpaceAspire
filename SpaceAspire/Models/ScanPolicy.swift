@@ -36,7 +36,7 @@ struct ScanPolicy: Sendable {
     /// `com.apple.Music.MusicCacheExtension` are covered automatically.
     func contains(_ url: URL) -> Bool {
         let path = url.path
-        if Self.isDescendantOfAny(path, in: Self.alwaysExcluded) { return true }
+        if Self.isAlwaysExcluded(path, explicitlyIncludedRoot: explicitlyIncludedRoot) { return true }
         if Self.isDescendantOfAny(path, in: customExcludedPaths) { return true }
         if ruleEvaluator.excludes(path: path, isDirectory: true) { return true }
         if ruleEvaluator.usesIncludeSelection, ruleEvaluator.includes(path: path, isDirectory: true) {
@@ -56,6 +56,23 @@ struct ScanPolicy: Sendable {
         return false
     }
 
+    /// Always-excluded paths are normally skipped so scanning `/` cannot walk
+    /// the same volume through an alias. An explicitly selected root such as
+    /// an external volume under `/Volumes` must still be readable, so bypass
+    /// only the alias that contains that root; nested aliases remain skipped.
+    private static func isAlwaysExcluded(_ path: String, explicitlyIncludedRoot: String?) -> Bool {
+        for excluded in alwaysExcluded {
+            guard path == excluded || path.hasPrefix(excluded + "/") else { continue }
+            if let explicitlyIncludedRoot,
+               explicitlyIncludedRoot == excluded || explicitlyIncludedRoot.hasPrefix(excluded + "/"),
+               path == explicitlyIncludedRoot || path.hasPrefix(explicitlyIncludedRoot + "/") {
+                continue
+            }
+            return true
+        }
+        return false
+    }
+
     private func isExplicitlyIncluded(_ path: String) -> Bool {
         guard let root = explicitlyIncludedRoot else { return false }
         return path == root || path.hasPrefix(root + "/")
@@ -66,6 +83,7 @@ struct ScanPolicy: Sendable {
         let mediaPrefixes: [String]
         let allowsMediaEntries: Bool
         let parentPath: String
+        let explicitlyIncludedRoot: String?
         let ruleEvaluator: ScanRuleEvaluator
         let customExcludedPaths: Set<String>
 
@@ -79,11 +97,21 @@ struct ScanPolicy: Sendable {
         /// group was selected.
         func keeps(_ name: String, isDirectory: Bool) -> Bool {
             guard ruleEvaluator.hasSelectedGroup else {
+                // Normal scans already index always-excluded names in
+                // `excluded`. For an explicit root inside an alias, re-check
+                // full paths so nested aliases (for example a volume below
+                // another volume) are still skipped.
+                if explicitlyIncludedRoot != nil {
+                    let path = path(for: name)
+                    if ScanPolicy.isAlwaysExcluded(path, explicitlyIncludedRoot: explicitlyIncludedRoot) {
+                        return false
+                    }
+                }
                 return !excluded.contains(name) && mediaAllowed(name)
             }
 
             let path = path(for: name)
-            if ScanPolicy.isDescendantOfAny(path, in: ScanPolicy.alwaysExcluded) { return false }
+            if ScanPolicy.isAlwaysExcluded(path, explicitlyIncludedRoot: explicitlyIncludedRoot) { return false }
             if ScanPolicy.isDescendantOfAny(path, in: customExcludedPaths) { return false }
 
             guard let evaluation = ruleEvaluator.evaluate(path: path, isDirectory: isDirectory) else {
@@ -112,6 +140,7 @@ struct ScanPolicy: Sendable {
         return ChildFilter(excluded: names,
                            mediaPrefixes: isExplicitlyIncluded(path) ? [] : Self.homeMediaByParent[path] ?? [],
                            allowsMediaEntries: isExplicitlyIncluded(path), parentPath: path,
+                           explicitlyIncludedRoot: explicitlyIncludedRoot,
                            ruleEvaluator: ruleEvaluator, customExcludedPaths: customExcludedPaths)
     }
 
@@ -182,16 +211,24 @@ struct ScanPolicy: Sendable {
                           explicitlyIncludedRoot: explicitlyIncludedRoot, ruleEvaluator: ruleEvaluator)
     }
 
-    /// Allows an explicitly selected TCC-protected folder to be scanned while
-    /// keeping the default exclusions for all other roots.
+    /// Allows an explicitly selected TCC-protected folder, or a folder inside
+    /// an always-excluded alias such as an external volume under `/Volumes`,
+    /// to be scanned while keeping the default exclusions for all other roots.
     func includingSelectedRoot(_ root: URL) -> ScanPolicy {
         let selectedPath = PathUtils.canonical(root.path)
         let selectedProtectedPaths = Self.protectedPaths().filter { protectedPath in
             let protectedPath = PathUtils.canonical(protectedPath)
             return selectedPath == protectedPath || selectedPath.hasPrefix(protectedPath + "/")
         }
-        guard !selectedProtectedPaths.isEmpty else { return self }
+        // Remove excluded ancestors of the explicit root (for example
+        // `/Volumes` for `/Volumes/External`) so the root itself is readable.
+        // Protected descendants of a broader root are intentionally kept.
+        let selectedExcludedAncestors = excludedPaths.filter { excluded in
+            selectedPath == excluded || selectedPath.hasPrefix(excluded + "/")
+        }
+        guard !selectedProtectedPaths.isEmpty || !selectedExcludedAncestors.isEmpty else { return self }
         var paths = excludedPaths.subtracting(selectedProtectedPaths)
+        paths.subtract(selectedExcludedAncestors)
         paths.formUnion(customExcludedPaths)
         return ScanPolicy(excludedPaths: paths, customExcludedPaths: customExcludedPaths,
                           explicitlyIncludedRoot: selectedPath, ruleEvaluator: ruleEvaluator)
