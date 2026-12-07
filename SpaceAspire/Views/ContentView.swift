@@ -234,7 +234,7 @@ struct ContentView: View {
                     scanLocation(url)
                 },
                 onSelectPath: { path in
-                    select(path: path)
+                    selectSidebarPath(path)
                 },
                 onOpenDirectory: openDirectoryTemporarily,
                 onPinDirectory: pinDirectoryToSidebar,
@@ -544,6 +544,30 @@ struct ContentView: View {
         }
     }
 
+    /// Sidebar pinned folders and app-data entries always use the app-wide
+    /// display settings. If a rule group is active, leave it before opening
+    /// the path; otherwise the group could keep styling the new location when
+    /// the path happens to exist in the flattened tree.
+    private func selectSidebarPath(_ path: String) {
+        guard selectedRuleID != nil else {
+            select(path: path)
+            return
+        }
+
+        clearRuleSelection()
+        detailPath = path
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            explorer.showUnavailable(path: path)
+            return
+        }
+
+        detailPath = nil
+        let url = URL(fileURLWithPath: path, isDirectory: true)
+        explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url), useCache: false)
+    }
+
     /// Sidebar scan roots should also be selectable when they are missing, so
     /// the main pane can explain the situation instead of leaving the previous
     /// location on screen.
@@ -615,7 +639,7 @@ struct ContentView: View {
                        "Pin this folder to the sidebar and use the app's display settings.")
         ) else { return }
         guard let path = pinnedDirectories.add(url.path) else { return }
-        select(path: path)
+        selectSidebarPath(path)
     }
 
     private func chooseDirectory(forScan: Bool) {
