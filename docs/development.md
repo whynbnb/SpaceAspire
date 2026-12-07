@@ -74,7 +74,7 @@ SpaceAspire/
 ## Scanning Notes
 
 - Sizes use allocated size (`totalFileAllocatedSize`).
-- Symbolic links are skipped to avoid cycles and double counting. When scanning `/`, duplicate volume paths such as `/System/Volumes` and `/Volumes` are skipped.
+- Symbolic links are skipped to avoid cycles and double counting. When scanning `/`, duplicate volume paths such as `/System/Volumes`, `/Volumes`, and the hidden `/.nofollow` root mirror are skipped.
 - Direct children of the scan root are scanned concurrently; each subtree is then traversed synchronously to avoid per-file task overhead.
 - Files smaller than 64 KB are grouped into one “Small files” tile with a document icon; their bytes still count toward the parent folder size.
 - Up to 160 tiles are drawn per level. Recursive drawing is limited to four levels and a bounded nested-tile budget.

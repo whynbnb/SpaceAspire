@@ -343,8 +343,9 @@ struct ScanRuleEvaluator: Sendable {
     func flattenedRoot(_ root: DiskNode) -> DiskNode {
         guard let group = selectedGroup, group.effect == .include, group.flattenMatches else { return root }
         var matches: [DiskNode] = []
+        var seenPaths = Set<String>()
         for child in root.children {
-            collectTopLevelMatches(child, group: group, into: &matches)
+            collectTopLevelMatches(child, group: group, into: &matches, seenPaths: &seenPaths)
         }
         let totalSize = matches.reduce(Int64(0)) { $0 + $1.size }
         let totalFiles = matches.reduce(0) { $0 + $1.fileCount }
@@ -364,14 +365,24 @@ struct ScanRuleEvaluator: Sendable {
         )
     }
 
-    private func collectTopLevelMatches(_ node: DiskNode, group: ScanRuleGroup, into matched: inout [DiskNode]) {
-        if matches(group, path: node.id, visiting: []) {
-            matched.append(node)
+    private func collectTopLevelMatches(
+        _ node: DiskNode,
+        group: ScanRuleGroup,
+        into matched: inout [DiskNode],
+        seenPaths: inout Set<String>
+    ) {
+        let path = node.id
+        if matches(group, path: path, visiting: []) {
+            // Firmlink aliases can expose the same path more than once. Keep
+            // one node so treemap IDs stay unique.
+            if seenPaths.insert(path).inserted {
+                matched.append(node)
+            }
             return
         }
         guard node.isDirectory else { return }
         node.forEachChild { child in
-            collectTopLevelMatches(child, group: group, into: &matched)
+            collectTopLevelMatches(child, group: group, into: &matched, seenPaths: &seenPaths)
         }
     }
 

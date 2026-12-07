@@ -201,6 +201,9 @@ struct ScanPolicy: Sendable {
     static let alwaysExcluded: Set<String> = [
         "/System/Volumes",
         "/Volumes",
+        // Hidden mirror of the root filesystem used by firmlink traversal.
+        // Scanning it counts Applications, Users, and System a second time.
+        "/.nofollow",
         "/dev",
         "/private/var/vm",
         "/.Spotlight-V100",

@@ -475,7 +475,13 @@ enum DiskScanner {
     /// every stored node; slicing the path avoids those hundreds of thousands
     /// of small Foundation objects.
     private static func component(of url: URL) -> String {
-        let path = url.path
+        var path = url.path
+        // Some file-system entries (for example `/.nofollow/`) come back with
+        // a trailing slash. Slicing after the last slash would then produce an
+        // empty name, so trim it before taking the component.
+        while path.count > 1, path.hasSuffix("/") {
+            path.removeLast()
+        }
         guard let separator = path.lastIndex(of: "/") else { return path }
         return String(path[path.index(after: separator)...])
     }
