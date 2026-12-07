@@ -5,7 +5,6 @@ final class NoteStore: ObservableObject {
     @Published private(set) var marks: [FolderMark] = []
 
     let storeURL: URL
-    private var saveTask: Task<Void, Never>?
     private var marksByPath: [String: FolderMark] = [:]
     private var pathIndex: [(path: String, mark: FolderMark)] = []
 
@@ -106,7 +105,7 @@ final class NoteStore: ObservableObject {
             marks[index].isPinned = isPinned
             marks[index].updatedAt = now
             rebuildIndex()
-            scheduleSave()
+            saveNow()
             return marks[index]
         }
 
@@ -121,7 +120,7 @@ final class NoteStore: ObservableObject {
         )
         marks.append(mark)
         rebuildIndex()
-        scheduleSave()
+        saveNow()
         return mark
     }
 
@@ -131,20 +130,20 @@ final class NoteStore: ObservableObject {
         marks[index].isPinned = pinned
         marks[index].updatedAt = Date()
         rebuildIndex()
-        scheduleSave()
+        saveNow()
     }
 
     func remove(path: String) {
         let key = PathUtils.canonical(path)
         marks.removeAll { $0.path == key }
         rebuildIndex()
-        scheduleSave()
+        saveNow()
     }
 
     func remove(_ mark: FolderMark) {
         marks.removeAll { $0.id == mark.id }
         rebuildIndex()
-        scheduleSave()
+        saveNow()
     }
 
     private func load() {
@@ -153,15 +152,6 @@ final class NoteStore: ObservableObject {
         decoder.dateDecodingStrategy = .iso8601
         marks = (try? decoder.decode([FolderMark].self, from: data)) ?? []
         rebuildIndex()
-    }
-
-    private func scheduleSave() {
-        saveTask?.cancel()
-        saveTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            guard !Task.isCancelled else { return }
-            self?.saveNow()
-        }
     }
 
     private func saveNow() {
