@@ -223,9 +223,15 @@ struct ScanPolicy: Sendable {
         // Remove excluded ancestors of the explicit root (for example
         // `/Volumes` for `/Volumes/External`) so the root itself is readable.
         // Protected descendants of a broader root are intentionally kept.
-        let selectedExcludedAncestors = excludedPaths.filter { excluded in
+        var selectedExcludedAncestors = excludedPaths.filter { excluded in
             selectedPath == excluded || selectedPath.hasPrefix(excluded + "/")
         }
+        selectedExcludedAncestors.formUnion(Self.alwaysExcluded.filter { excluded in
+            selectedPath == excluded || selectedPath.hasPrefix(excluded + "/")
+        })
+        // The hidden root mirror is never a useful scan root; keep it blocked
+        // even if someone reaches it through an open panel.
+        selectedExcludedAncestors.remove("/.nofollow")
         guard !selectedProtectedPaths.isEmpty || !selectedExcludedAncestors.isEmpty else { return self }
         var paths = excludedPaths.subtracting(selectedProtectedPaths)
         paths.subtract(selectedExcludedAncestors)
