@@ -463,9 +463,15 @@ struct TreemapView: View {
                             let hit = tiles.last { $0.rect.contains(location) }
                             if hit?.id != hoveredID {
                                 hoveredID = hit?.id
-                                if let hit {
-                                    contextNode = hit.aggregateBytes == nil ? hit.node : nil
-                                }
+                            }
+                            // Keep the context-menu target while the pointer
+                            // moves out of the treemap toward an open menu
+                            // (handled by `.ended`), but clear it whenever the
+                            // pointer is over empty space inside the treemap
+                            // so a background right-click cannot target the
+                            // previous tile.
+                            contextNode = hit.flatMap {
+                                $0.aggregateBytes == nil ? $0.node : nil
                             }
                         case .ended:
                             if hoveredID != nil {
