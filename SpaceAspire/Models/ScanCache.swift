@@ -29,9 +29,13 @@ enum ScanCache {
         return defaults.object(forKey: enabledKey) == nil || defaults.bool(forKey: enabledKey)
     }
 
-    /// 0 means the cache never expires.
+    /// 0 means the cache never expires. When the setting has never been
+    /// written, use the documented one-day default instead of treating the
+    /// missing key as "never expire".
     static var lifetime: TimeInterval {
-        let value = UserDefaults.standard.double(forKey: lifetimeKey)
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: lifetimeKey) != nil else { return 86_400 }
+        let value = defaults.double(forKey: lifetimeKey)
         return value > 0 ? value : 0
     }
 
