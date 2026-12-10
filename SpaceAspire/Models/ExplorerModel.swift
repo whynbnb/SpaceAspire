@@ -9,9 +9,10 @@ import SwiftUI
 ///
 /// - `showSnapshot` puts the snapshot on screen immediately. Used when
 ///   launching or navigating to a location.
-/// - `baselineOnly` keeps the current tree on screen and uses the snapshot
-///   only as an incremental baseline. Used for refreshes that must not
-///   resurrect content that is known to be stale, such as after a deletion.
+/// - `baselineOnly` keeps the current tree on screen and uses the in-memory
+///   raw tree (or a loaded snapshot when no baseline exists) for an
+///   incremental refresh. Used for refreshes that must not resurrect content
+///   that is known to be stale, such as after a deletion.
 enum ScanCacheUsage: Sendable {
     case showSnapshot
     case baselineOnly
@@ -45,6 +46,18 @@ final class ExplorerModel: ObservableObject {
     /// A refresh keeps the existing tree and drill path on screen while the
     /// new scan runs, then swaps in the refreshed nodes at the same level.
     private var keepsNavigationDuringScan = false
+
+    /// Raw tree plus checkpoint for the next incremental refresh. Keeping the
+    /// already-displayed tree in memory avoids decoding a second copy of a
+    /// large snapshot for `⌘R`, settings refreshes and deletions.
+    private struct Baseline {
+        let root: DiskNode
+        let path: String
+        let policyIdentity: String
+        let checkpoint: ScanCheckpoint?
+    }
+
+    private var baseline: Baseline?
 
     private static let lastRootKey = "lastScanRootPath"
 
@@ -96,6 +109,7 @@ final class ExplorerModel: ObservableObject {
             root = nil
             stack = []
             selectedNode = nil
+            baseline = nil
         }
         progress.reset()
         lastScanDuration = 0
@@ -104,8 +118,14 @@ final class ExplorerModel: ObservableObject {
         isCacheExpired = false
         errorMessage = nil
 
-        let loadCache = ScanCache.isEnabled
+        let policyIdentity = effectivePolicy.cacheIdentity
         let showSnapshot = cache == .showSnapshot
+        let existingBaseline = baseline.flatMap {
+            $0.path == target.path && $0.policyIdentity == policyIdentity ? $0 : nil
+        }
+        // Navigation shows a snapshot; refreshes reuse the in-memory tree and
+        // only decode the snapshot when no usable baseline exists.
+        let loadCache = ScanCache.isEnabled && (showSnapshot || existingBaseline == nil)
         let defaults = UserDefaults.standard
         let live = Self.effectiveLiveTreemap(defaults: defaults)
 
@@ -146,14 +166,22 @@ final class ExplorerModel: ObservableObject {
                 }
             }
 
+            var activeBaseline = existingBaseline
+            if let cached {
+                activeBaseline = Baseline(root: cached.node, path: target.path,
+                                          policyIdentity: policyIdentity,
+                                          checkpoint: cached.checkpoint)
+                self?.baseline = activeBaseline
+            }
+
             let startedAt = Date()
             // A checkpoint is useful even when the displayed snapshot is older
             // than the preferred lifetime: the journal itself enforces a daily
             // full verification, so use it whenever it is still valid.
-            let previous = cached?.checkpoint
+            let previous = activeBaseline?.checkpoint
             let journalTask = Task.detached(priority: .utility) { () -> (ScanJournal?, ScanChanges?) in
                 guard !Task.isCancelled else { return (nil, nil) }
-                guard ScanCache.isEnabled, let journal = ScanJournal(root: target, policy: effectivePolicy) else {
+                guard let journal = ScanJournal(root: target, policy: effectivePolicy) else {
                     return (nil, nil)
                 }
                 guard let previous else { return (journal, nil) }
@@ -175,11 +203,11 @@ final class ExplorerModel: ObservableObject {
                 if changes == nil { changes = ScanChanges() }
                 changes?.mark(path, recursively: false)
             }
-            self.isIncrementalScan = cached != nil && changes != nil
+            self.isIncrementalScan = activeBaseline != nil && changes != nil
             let result = await DiskScanner.scan(
                 root: target,
                 policy: effectivePolicy,
-                cachedRoot: cached?.node,
+                cachedRoot: activeBaseline?.root,
                 changes: changes,
                 trackHardLinks: cursor != nil,
                 progress: progressHandler,
@@ -196,10 +224,14 @@ final class ExplorerModel: ObservableObject {
                 self.cacheCreatedAt = nil
                 self.lastScanDuration = Date().timeIntervalSince(startedAt)
 
+                let fullScanAt = changes == nil ? startedAt : previous?.fullScanAt ?? startedAt
+                let checkpoint = cursor?.checkpoint(fullScanAt: fullScanAt,
+                                                    retryPaths: result.retryPaths,
+                                                    hardLinkPaths: result.hardLinkPaths)
+                self.baseline = Baseline(root: result.node, path: target.path,
+                                         policyIdentity: policyIdentity,
+                                         checkpoint: checkpoint)
                 if changes?.isEmpty != true {
-                    let fullScanAt = changes == nil ? startedAt : previous?.fullScanAt ?? startedAt
-                    let checkpoint = cursor?.checkpoint(fullScanAt: fullScanAt, retryPaths: result.retryPaths,
-                                                        hardLinkPaths: result.hardLinkPaths)
                     ScanCache.save(node: result.node, root: target, policy: effectivePolicy,
                                    checkpoint: checkpoint)
                 }
@@ -265,6 +297,7 @@ final class ExplorerModel: ObservableObject {
         root = nil
         stack = []
         selectedNode = nil
+        baseline = nil
     }
 
     /// Switches to a location that is not on disk. The previous tree is
@@ -289,6 +322,7 @@ final class ExplorerModel: ObservableObject {
         stack = []
         selectedNode = nil
         presentationEvaluator = nil
+        baseline = nil
         errorMessage = nil
         unavailablePath = PathUtils.canonical(path)
     }

@@ -283,12 +283,11 @@ enum ScanCache {
     }
 
     private static func cacheKey(path: String, policy: ScanPolicy) -> String {
-        let rules = policy.excludedPaths.sorted().joined(separator: "\n") + policy.ruleEvaluator.cacheIdentity
-        return String(fingerprint(path).prefix(24)) + "-" + String(fingerprint(rules).prefix(16))
+        String(fingerprint(path).prefix(24)) + "-" + String(fingerprint(policy.cacheIdentity).prefix(16))
     }
 
     private static func policyKey(for policy: ScanPolicy) -> String {
-        fingerprint(policy.excludedPaths.sorted().joined(separator: "\n") + policy.ruleEvaluator.cacheIdentity)
+        fingerprint(policy.cacheIdentity)
     }
 
     private static func fingerprint(_ value: String) -> String {

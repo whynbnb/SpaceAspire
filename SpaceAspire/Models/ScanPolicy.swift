@@ -29,6 +29,13 @@ struct ScanPolicy: Sendable {
         }
     }
 
+    /// Identity used by the persistent snapshot cache. It covers everything
+    /// that can change scan results, but deliberately excludes display-only
+    /// settings so changing a palette does not invalidate a tree.
+    var cacheIdentity: String {
+        excludedPaths.sorted().joined(separator: "\n") + ruleEvaluator.cacheIdentity
+    }
+
     /// Checks a path against the exclusions, including the common macOS
     /// `/tmp` → `/private/tmp` and `/var` → `/private/var` symlink forms.
     /// Also excludes any descendant of an excluded directory, and matches
