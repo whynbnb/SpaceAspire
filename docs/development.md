@@ -76,6 +76,9 @@ SpaceAspire/
 - Sizes use allocated size (`totalFileAllocatedSize`).
 - Symbolic links are skipped to avoid cycles and double counting. When scanning `/`, duplicate volume paths such as `/System/Volumes`, `/Volumes`, and the hidden `/.nofollow` root mirror are skipped.
 - Direct children of the scan root are scanned concurrently; each subtree is then traversed synchronously to avoid per-file task overhead.
+- Scan requests choose a cache policy. `showSnapshot` displays the stored snapshot and refreshes in the background; `baselineOnly` keeps the current tree but still reuses the snapshot's checkpoint. Launch, navigation and rule-group switches use the former; refresh-after-delete, `⌘R` and settings refreshes use the latter.
+- A completed scan stores a checkpoint tied to the volume's FSEvents journal. Deleting an item marks its relative path dirty so the parent is rebuilt without walking unaffected cached branches; when a cached tree exists, the same dirty path avoids a full walk even without a journal cursor.
+- Cache identity is a hash of the root, exclusions and rule matching rules. Rule matching is serialized with sorted JSON keys so the identity is stable across processes; display-only settings are deliberately excluded.
 - Files smaller than 64 KB are grouped into one “Small files” tile with a document icon; their bytes still count toward the parent folder size.
 - Up to 160 tiles are drawn per level. Recursive drawing is limited to four levels and a bounded nested-tile budget.
 - App Sandbox is disabled so the scanner can read user directories. TCC may still ask for Desktop, Documents, or Downloads access. Full Disk Access can be granted in System Settings for system locations.

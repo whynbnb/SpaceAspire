@@ -1,6 +1,22 @@
 import Foundation
 import SwiftUI
 
+/// How a scan should use the persisted snapshot.
+///
+/// Both modes load a snapshot when one exists so its checkpoint can seed an
+/// incremental refresh. They differ only in what the user sees while the
+/// refresh runs:
+///
+/// - `showSnapshot` puts the snapshot on screen immediately. Used when
+///   launching or navigating to a location.
+/// - `baselineOnly` keeps the current tree on screen and uses the snapshot
+///   only as an incremental baseline. Used for refreshes that must not
+///   resurrect content that is known to be stale, such as after a deletion.
+enum ScanCacheUsage: Sendable {
+    case showSnapshot
+    case baselineOnly
+}
+
 @MainActor
 final class ExplorerModel: ObservableObject {
     @Published private(set) var scanRoot: URL
@@ -51,7 +67,9 @@ final class ExplorerModel: ObservableObject {
         return [root] + stack
     }
 
-    func scan(url: URL? = nil, policy: ScanPolicy? = nil, useCache: Bool = true, keepNavigation: Bool = false) {
+    func scan(url: URL? = nil, policy: ScanPolicy? = nil,
+              cache: ScanCacheUsage = .showSnapshot, keepNavigation: Bool = false,
+              invalidatedPaths: [String] = []) {
         if let url {
             scanRoot = url.resolvingSymlinksInPath().standardizedFileURL
             UserDefaults.standard.set(scanRoot.path, forKey: Self.lastRootKey)
@@ -86,7 +104,8 @@ final class ExplorerModel: ObservableObject {
         isCacheExpired = false
         errorMessage = nil
 
-        let loadCache = useCache && ScanCache.isEnabled
+        let loadCache = ScanCache.isEnabled
+        let showSnapshot = cache == .showSnapshot
         let defaults = UserDefaults.standard
         let live = Self.effectiveLiveTreemap(defaults: defaults)
 
@@ -119,7 +138,7 @@ final class ExplorerModel: ObservableObject {
                 guard let self else { return }
                 if self.scanID == id { self.cacheLoadTask = nil }
                 guard self.scanID == id, !Task.isCancelled else { return }
-                if let cached {
+                if let cached, showSnapshot {
                     self.showTree(cached.node, animate: false)
                     self.isShowingCachedData = true
                     self.cacheCreatedAt = cached.createdAt
@@ -128,7 +147,10 @@ final class ExplorerModel: ObservableObject {
             }
 
             let startedAt = Date()
-            let previous = cached?.expired == false ? cached?.checkpoint : nil
+            // A checkpoint is useful even when the displayed snapshot is older
+            // than the preferred lifetime: the journal itself enforces a daily
+            // full verification, so use it whenever it is still valid.
+            let previous = cached?.checkpoint
             let journalTask = Task.detached(priority: .utility) { () -> (ScanJournal?, ScanChanges?) in
                 guard !Task.isCancelled else { return (nil, nil) }
                 guard ScanCache.isEnabled, let journal = ScanJournal(root: target, policy: effectivePolicy) else {
@@ -144,8 +166,16 @@ final class ExplorerModel: ObservableObject {
             guard let self else { return }
             if self.scanID == id { self.journalTask = nil }
             guard self.scanID == id, !Task.isCancelled else { return }
-            let (cursor, changes) = journal
-            self.isIncrementalScan = changes != nil
+            let (cursor, journalChanges) = journal
+            var changes = journalChanges
+            // A deletion performed by this app is a known change. Keep it in
+            // the incremental path even when no journal cursor is available,
+            // instead of falling back to a full walk of the whole root.
+            for path in invalidatedPaths {
+                if changes == nil { changes = ScanChanges() }
+                changes?.mark(path, recursively: false)
+            }
+            self.isIncrementalScan = cached != nil && changes != nil
             let result = await DiskScanner.scan(
                 root: target,
                 policy: effectivePolicy,

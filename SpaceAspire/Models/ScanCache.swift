@@ -2,8 +2,9 @@ import CryptoKit
 import Foundation
 
 /// Persistent treemap snapshot cache. A completed scan is written once, then
-/// loaded on the next launch while a fresh scan runs in the background and
-/// replaces the snapshot when it finishes.
+/// loaded on the next launch or location switch while a fresh scan runs in the
+/// background. Refreshes can also use only the stored checkpoint as an
+/// incremental baseline without putting the older tree back on screen.
 ///
 /// The snapshot uses a compact binary layout instead of JSON: child nodes store
 /// only their file name and are re-attached to the cached root path on decode.

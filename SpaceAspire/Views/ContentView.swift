@@ -125,9 +125,28 @@ struct ContentView: View {
         if PathUtils.canonical(path) == PathUtils.canonical(explorer.scanRoot.path) {
             explorer.showUnavailable(path: path)
         } else {
+            // Keep the existing tree on screen and reuse the cached tree as an
+            // incremental baseline. The deleted path is marked explicitly so
+            // the node disappears even when no journal cursor is available.
+            let invalidated = relativeScanPath(for: path).map { [$0] } ?? []
             explorer.scan(policy: policyForCurrentRoot(),
-                          useCache: false, keepNavigation: true)
+                          cache: .baselineOnly, keepNavigation: true,
+                          invalidatedPaths: invalidated)
         }
+    }
+
+    /// Converts an absolute path inside the current scan root into the
+    /// relative form expected by `ScanChanges`.
+    private func relativeScanPath(for path: String) -> String? {
+        let root = PathUtils.canonical(explorer.scanRoot.path)
+        let target = PathUtils.canonical(path)
+        if target == root { return "" }
+        if root == "/" {
+            return target.hasPrefix("/") ? String(target.dropFirst()) : nil
+        }
+        let prefix = root + "/"
+        guard target.hasPrefix(prefix) else { return nil }
+        return String(target.dropFirst(prefix.count))
     }
 
     private var mainPane: some View {
@@ -339,7 +358,7 @@ struct ContentView: View {
                     } else {
                         detailPath = nil
                         explorer.scan(policy: policyForCurrentRoot(),
-                                      useCache: false, keepNavigation: true)
+                                      cache: .baselineOnly, keepNavigation: true)
                     }
                 } label: {
                     Image(systemName: "arrow.clockwise")
@@ -409,7 +428,7 @@ struct ContentView: View {
             await Task.yield()
             guard explorer.root == nil, !explorer.isScanning else { return }
             if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
-                explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: true)
+                explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true))
             } else {
                 explorer.scan(policy: ScanPolicy.current.includingSelectedRoot(explorer.scanRoot))
             }
@@ -427,10 +446,10 @@ struct ContentView: View {
             }
             if note.userInfo?["includeSensitive"] as? Bool == true {
                 explorer.scan(policy: policyForCurrentRoot(includingSensitive: true),
-                              useCache: false, keepNavigation: true)
+                              cache: .baselineOnly, keepNavigation: true)
             } else {
                 explorer.scan(policy: policyForCurrentRoot(),
-                              useCache: false, keepNavigation: true)
+                              cache: .baselineOnly, keepNavigation: true)
             }
         }
         .alert(
@@ -606,15 +625,15 @@ struct ContentView: View {
         detailPath = nil
         // Rules describe a view over the whole disk, so selecting one starts
         // from the volume root and lets the include/exclude conditions prune.
-        explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: true)
+        explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true))
     }
 
     private func rescanForRules() {
         detailPath = nil
         if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
-            explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: false)
+            explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true))
         } else {
-            explorer.scan(policy: policyForCurrentRoot(), useCache: false)
+            explorer.scan(policy: policyForCurrentRoot())
         }
     }
 
