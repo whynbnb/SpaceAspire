@@ -488,7 +488,8 @@ struct SettingsView: View {
         let freed = ScanCache.clear()
         refreshCacheSize()
         lastClearedBytes = freed
-        NotificationCenter.default.post(name: .spaceAspireRescanRequested, object: nil)
+        NotificationCenter.default.post(name: .spaceAspireRescanRequested, object: nil,
+                                        userInfo: ["clearIncrementalBaseline": true])
     }
 
     private func refreshCacheSize() {

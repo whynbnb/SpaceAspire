@@ -277,6 +277,12 @@ final class ExplorerModel: ObservableObject {
         }
     }
 
+    /// Drops the in-memory incremental baseline so the next refresh cannot
+    /// reuse a tree the user just invalidated from Settings → Cache.
+    func resetIncrementalBaseline() {
+        baseline = nil
+    }
+
     func cancelScan() {
         scanTask?.cancel()
         cacheLoadTask?.cancel()

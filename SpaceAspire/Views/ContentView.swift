@@ -444,6 +444,9 @@ struct ContentView: View {
                 select(path: missing)
                 return
             }
+            if note.userInfo?["clearIncrementalBaseline"] as? Bool == true {
+                explorer.resetIncrementalBaseline()
+            }
             if note.userInfo?["includeSensitive"] as? Bool == true {
                 explorer.scan(policy: policyForCurrentRoot(includingSensitive: true),
                               cache: .baselineOnly, keepNavigation: true)
