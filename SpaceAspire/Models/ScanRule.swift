@@ -247,7 +247,13 @@ struct ScanRuleEvaluator: Sendable {
             MatchingGroup(id: $0.id, effect: $0.effect, joinOperator: $0.joinOperator,
                           negated: $0.negated, conditions: $0.conditions)
         }
-        guard let data = try? JSONEncoder().encode(matching) else { return "" }
+        // The cache key is a hash of this string, so it must be identical in
+        // every process. JSONEncoder without sorted keys emits object keys in
+        // hash order, which changes between launches; that made every cache
+        // lookup miss even though the rules were unchanged.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(matching) else { return "" }
         return "\(selectedGroupID?.uuidString ?? "none"):\(data.base64EncodedString())"
     }
 
