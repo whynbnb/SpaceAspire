@@ -100,6 +100,12 @@ enum ScanCache {
         writer.enqueue(CacheJob(node: node, root: root, policy: policy, checkpoint: checkpoint))
     }
 
+    /// Waits for an in-flight snapshot write so quitting right after a scan
+    /// cannot lose the cache that was just produced.
+    static func flushPendingWrites() {
+        writer.flush()
+    }
+
     fileprivate static func write(_ job: CacheJob) {
         let path = PathUtils.canonical(job.root.standardizedFileURL.path)
 
@@ -302,16 +308,16 @@ fileprivate struct CacheJob: Sendable {
 /// Serializes cache encodes and coalesces bursts of scans so only the newest
 /// snapshot is kept in memory while a write is in progress.
 private final class CacheWriter: @unchecked Sendable {
-    private let lock = NSLock()
+    private let condition = NSCondition()
     private var pending: CacheJob?
     private var isRunning = false
 
     func enqueue(_ job: CacheJob) {
-        lock.lock()
+        condition.lock()
         pending = job
         let shouldStart = !isRunning
         if shouldStart { isRunning = true }
-        lock.unlock()
+        condition.unlock()
 
         if shouldStart {
             Task.detached(priority: .utility) { [weak self] in
@@ -320,16 +326,29 @@ private final class CacheWriter: @unchecked Sendable {
         }
     }
 
+    /// Blocks until the current job and any job queued behind it are written.
+    /// Only used during application termination, so the short wait cannot
+    /// stall the UI during normal use.
+    func flush(timeout: TimeInterval = 5) {
+        let deadline = Date().addingTimeInterval(timeout)
+        condition.lock()
+        while isRunning || pending != nil {
+            if !condition.wait(until: deadline) { break }
+        }
+        condition.unlock()
+    }
+
     private func run() {
         while true {
-            lock.lock()
+            condition.lock()
             guard let job = pending else {
                 isRunning = false
-                lock.unlock()
+                condition.broadcast()
+                condition.unlock()
                 return
             }
             pending = nil
-            lock.unlock()
+            condition.unlock()
 
             ScanCache.write(job)
             ScanCache.prune()

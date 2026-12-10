@@ -1,7 +1,10 @@
+import AppKit
 import SwiftUI
 
 @main
 struct SpaceAspireApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     init() {
         UserDefaults.standard.register(defaults: [
             AppSettings.languageKey: AppLanguage.system.rawValue,
@@ -40,5 +43,13 @@ struct SpaceAspireApp: App {
                 .appTheme()
         }
         .defaultSize(width: 760, height: 560)
+    }
+}
+
+@MainActor
+private final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        ScanCache.flushPendingWrites()
+        return .terminateNow
     }
 }
