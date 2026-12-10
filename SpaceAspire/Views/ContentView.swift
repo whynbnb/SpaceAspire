@@ -195,8 +195,7 @@ struct ContentView: View {
                     clearRuleSelection()
                     detailPath = nil
                     explorer.scan(url: node.url,
-                                  policy: ScanPolicy.current.includingSelectedRoot(node.url),
-                                  useCache: false)
+                                  policy: ScanPolicy.current.includingSelectedRoot(node.url))
                 },
                 onPreview: { node in
                     if !effectiveUseSystemPreview, node.url.pathExtension.lowercased() == "app" {
@@ -280,8 +279,7 @@ struct ContentView: View {
                                 clearRuleSelection()
                                 detailPath = nil
                                 explorer.scan(url: url,
-                                              policy: ScanPolicy.current.includingSelectedRoot(url),
-                                              useCache: false)
+                                              policy: ScanPolicy.current.includingSelectedRoot(url))
                             },
                             onEnter: { path in
                                 if explorer.navigateIfAvailable(path: path) {
@@ -293,8 +291,7 @@ struct ContentView: View {
                                 if explorer.root != nil {
                                     explorer.jump(to: 0)
                                 } else {
-                                    explorer.scan(policy: policyForCurrentRoot(),
-                                                  useCache: false)
+                                    explorer.scan(policy: policyForCurrentRoot())
                                 }
                             },
                             onDeleted: { deletedPath in
@@ -412,7 +409,7 @@ struct ContentView: View {
             await Task.yield()
             guard explorer.root == nil, !explorer.isScanning else { return }
             if let selectedRuleID, ruleGroups.contains(where: { $0.id == selectedRuleID }) {
-                explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: false)
+                explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: true)
             } else {
                 explorer.scan(policy: ScanPolicy.current.includingSelectedRoot(explorer.scanRoot))
             }
@@ -538,7 +535,7 @@ struct ContentView: View {
         let url = URL(fileURLWithPath: path, isDirectory: isDirectory.boolValue)
         if isDirectory.boolValue {
             clearRuleSelection()
-            explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url), useCache: false)
+            explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url))
         } else {
             NSWorkspace.shared.activateFileViewerSelecting([url])
         }
@@ -565,7 +562,7 @@ struct ContentView: View {
 
         detailPath = nil
         let url = URL(fileURLWithPath: path, isDirectory: true)
-        explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url), useCache: false)
+        explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url))
     }
 
     /// Sidebar scan roots should also be selectable when they are missing, so
@@ -581,7 +578,7 @@ struct ContentView: View {
             explorer.showUnavailable(path: url.path)
             return
         }
-        explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url), useCache: false)
+        explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url))
     }
 
     private func clearRuleSelection() {
@@ -597,7 +594,7 @@ struct ContentView: View {
         if selectedRuleID == group.id {
             clearRuleSelection()
             detailPath = nil
-            explorer.scan(url: FileManager.default.homeDirectoryForCurrentUser, useCache: false)
+            explorer.scan(url: FileManager.default.homeDirectoryForCurrentUser)
         } else {
             rescanForRules()
         }
@@ -609,7 +606,7 @@ struct ContentView: View {
         detailPath = nil
         // Rules describe a view over the whole disk, so selecting one starts
         // from the volume root and lets the include/exclude conditions prune.
-        explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: false)
+        explorer.scan(url: URL(fileURLWithPath: "/", isDirectory: true), useCache: true)
     }
 
     private func rescanForRules() {
@@ -629,7 +626,7 @@ struct ContentView: View {
         ) else { return }
         clearRuleSelection()
         detailPath = nil
-        explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url), useCache: false)
+        explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url))
     }
 
     private func pinDirectoryToSidebar() {
@@ -652,7 +649,7 @@ struct ContentView: View {
         if forScan {
             clearRuleSelection()
             detailPath = nil
-            explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url), useCache: false)
+            explorer.scan(url: url, policy: ScanPolicy.current.includingSelectedRoot(url))
         } else {
             select(path: url.path)
         }
